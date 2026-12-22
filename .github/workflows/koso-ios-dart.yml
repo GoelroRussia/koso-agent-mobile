@@ -1,0 +1,49 @@
+name: koso-ios-dart
+# Builds only the Dart/Flutter part (App.framework) + compiled Assets.car for the
+# KOSO AGENT rebrand. The native part (Swift, CPython, llama) is reused from the
+# upstream Ares unsigned IPA when the final IPA is assembled.
+on:
+  workflow_dispatch:
+  push:
+    branches: [koso-main]
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.0'
+          cache: true
+      - name: Engine check
+        run: |
+          flutter --version --machine | tee build-flutter.json
+          echo "expected engine 4c525dac5ebe5971c5708ef73558ed8edcf4a362"
+      - run: flutter pub get
+      - name: Build App.framework (release)
+        run: flutter build ios-framework --release --no-debug --no-profile --output=build/fw 2>&1 | tee build-fw.log
+      - name: Compile Assets.car
+        run: |
+          mkdir -p build/assets
+          xcrun actool ios/Runner/Assets.xcassets --compile build/assets \
+            --platform iphoneos --minimum-deployment-target 16.4 \
+            --target-device iphone --target-device ipad \
+            --app-icon AppIcon --launch-image LaunchImage \
+            --output-partial-info-plist build/assets/partial.plist \
+            --output-format human-readable-text
+      - name: Pack
+        run: |
+          cd build
+          ditto -c -k --keepParent fw fw.zip
+          ditto -c -k --keepParent assets assets.zip
+          cp ../build-flutter.json ../build-fw.log . || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koso-ios-parts
+          path: |
+            build/fw.zip
+            build/assets.zip
+            build/build-flutter.json
+            build/build-fw.log
