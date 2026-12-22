@@ -30,7 +30,7 @@ jobs:
           xcrun actool ios/Runner/Assets.xcassets --compile build/assets \
             --platform iphoneos --minimum-deployment-target 16.4 \
             --target-device iphone --target-device ipad \
-            --app-icon AppIcon --launch-image LaunchImage \
+            --app-icon AppIcon \
             --output-partial-info-plist build/assets/partial.plist \
             --output-format human-readable-text
       - name: Pack
