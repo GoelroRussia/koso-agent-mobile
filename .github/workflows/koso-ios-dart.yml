@@ -22,8 +22,17 @@ jobs:
           flutter --version --machine | tee build-flutter.json
           echo "expected engine 4c525dac5ebe5971c5708ef73558ed8edcf4a362"
       - run: flutter pub get
-      - name: Build App.framework (release)
-        run: flutter build ios-framework --release --no-debug --no-profile --output=build/fw 2>&1 | tee build-fw.log
+      - name: Build App.framework (release, flutter assemble)
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p build/fw
+          flutter assemble --no-version-check --output=build/fw \
+            -dTargetPlatform=ios -dBuildMode=release -dIosArchs=arm64 -dDarwinArchs=arm64 \
+            -dSdkRoot="$SDK" -dTargetFile=lib/main.dart -dTrackWidgetCreation=false \
+            -dTreeShakeIcons=true -dDartObfuscation=false -dCodesignIdentity= \
+            release_ios_bundle_flutter_assets 2>&1 | tee build-fw.log
+          find build/fw -maxdepth 3 | head -50
       - name: Compile Assets.car
         run: |
           mkdir -p build/assets
