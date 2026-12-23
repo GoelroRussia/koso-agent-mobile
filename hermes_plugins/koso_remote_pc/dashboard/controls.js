@@ -689,6 +689,7 @@
       css.height = `${h}px`;
       view.setArea(w, h, vis);
       if (vis < h && pos) view.follow(pos.x, pos.y);
+      bar.style.left = '0px'; // measure it unsqueezed by the right edge
       const x = prefs.x === null ? (w - bar.offsetWidth) / 2 : prefs.x;
       const y = prefs.y === null ? vis : prefs.y;
       bar.style.left = `${Math.max(8, Math.min(x, w - bar.offsetWidth - 8))}px`;
