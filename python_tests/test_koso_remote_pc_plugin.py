@@ -1,6 +1,8 @@
 """koso_remote_pc dashboard router with a fake RustDesk. Needs FastAPI; skipped where it is absent."""
 import importlib.util
+import json
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -48,6 +50,20 @@ class RemotePcPluginTest(unittest.TestCase):
         for data in (b"", b"failed to connect: x", b"12/../3456789"):
             self.assertEqual(self.ask(**self.out(data))[0]["id"], "")
         self.assertEqual(self.ask(side_effect=subprocess.TimeoutExpired("x", 1))[0]["id"], "")
+
+
+    def test_controls_follow_the_file(self):
+        body = self.client.get("/controls").json()
+        self.assertEqual((body["api"], body["engine"]), (1, "rustdesk"))
+        self.assertIn("setByName", body["script"])
+        self.assertLess(len(json.dumps(body)), 256 * 1024)  # the app's limit
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "controls.js"
+            with mock.patch.object(self.api, "_CONTROLS", file):
+                self.assertEqual(self.client.get("/controls").status_code, 404)
+                for text in ("một", "hai"):
+                    file.write_text(text, encoding="utf-8")
+                    self.assertEqual(self.client.get("/controls").json()["script"], text)
 
 
 if __name__ == "__main__":

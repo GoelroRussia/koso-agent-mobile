@@ -1,7 +1,8 @@
 // The computer's screen, shown and controlled with RustDesk's own web client
 // inside the app. The connected Hermes gives the RustDesk ID (the
 // `koso_remote_pc` plugin). The RustDesk password is typed in RustDesk's page
-// and never passes through this app's code.
+// and never passes through this app's code. The same plugin gives the mouse
+// controls (`controls.js`), which run in the page once it has loaded.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -28,6 +29,15 @@ bool remotePcAllows(String url) {
       (uri.host == 'rustdesk.com' || uri.host.endsWith('.rustdesk.com'));
 }
 
+/// Whether [url] is RustDesk's web client, where the mouse controls may run.
+bool remotePcIsClient(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host == 'rustdesk.com' &&
+      uri.path.startsWith('/web');
+}
+
 class NgRemotePcPage extends StatefulWidget {
   const NgRemotePcPage({super.key, this.debugStatus, this.debugView});
 
@@ -46,6 +56,9 @@ class NgRemotePcPage extends StatefulWidget {
 class _NgRemotePcPageState extends State<NgRemotePcPage> {
   WebViewController? _controller;
   Uri? _address;
+
+  /// The mouse controls; null leaves RustDesk's own.
+  String? _controls;
   String? _error;
   bool _started = false;
   int _attempt = 0;
@@ -86,6 +99,21 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     );
   }
 
+  /// Never an error: without the controls the screen still works.
+  Future<String?> _askControls() async {
+    if (widget.debugStatus != null) return null;
+    try {
+      return await NgScope.of(context).gateway.dashboard.remotePcControls(
+        check: () {
+          if (!mounted) throw StateError('closed');
+        },
+      );
+    } catch (e) {
+      debugPrint('PC controls: $e');
+      return null;
+    }
+  }
+
   Future<void> _load() async {
     final attempt = ++_attempt;
     setState(() {
@@ -94,6 +122,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     });
     String? error;
     Uri? address;
+    String? controls;
     try {
       final status = await _ask();
       if (!status.pluginInstalled) {
@@ -102,11 +131,13 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
         error = ngL.ng_remote_pc_no_rustdesk;
       } else {
         address = remotePcAddress(status.id);
+        controls = await _askControls();
       }
     } catch (e) {
       error = '$e';
     }
     if (!mounted || attempt != _attempt) return;
+    _controls = controls;
     if (address != null && widget.debugView == null && _hasWebView) {
       _open(address);
     }
@@ -143,6 +174,15 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
               !request.isMainFrame || remotePcAllows(request.url)
               ? NavigationDecision.navigate
               : NavigationDecision.prevent,
+          onPageFinished: (url) {
+            final script = _controls;
+            if (script == null || !remotePcIsClient(url)) return;
+            unawaited(
+              controller.runJavaScript(script).catchError((Object e) {
+                debugPrint('PC controls: $e');
+              }),
+            );
+          },
           onWebResourceError: (error) {
             if (mounted && (error.isForMainFrame ?? false)) {
               setState(() => _error = error.description);

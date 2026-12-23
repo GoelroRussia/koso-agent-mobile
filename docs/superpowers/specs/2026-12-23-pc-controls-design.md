@@ -1,0 +1,21 @@
+# PC page: AnyDesk-style mouse controls
+
+**Intent.** RustDesk's own touch controls are hard to use on the iPad. The owner wants the PC page to handle like AnyDesk.
+
+**Goals**
+- Touchpad mode (default): 1-finger drag moves the cursor, tap = left click, double tap = double click, hold = right click, tap then hold and drag = drag, 3-finger tap = middle click, 3-finger swipe = wheel, 2 fingers = zoom and pan the picture.
+- Touch mode: a tap clicks where the finger is; a 1-finger drag drags.
+- A floating bar that moves and collapses: Touchpad/Touch, Left/Middle/Right (press and hold), Ctrl/Shift/Alt (stay down until tapped again), Esc, keyboard, display 1|2, RustDesk's menu, collapse. Holding Middle with one hand and dragging with the other pans in Revit; with Shift it orbits.
+- The layer shows only after the first picture, so RustDesk's password page is untouched.
+- The layer is served by the `koso_remote_pc` plugin, so later tuning needs no new IPA.
+
+**Non-goals.** Changing RustDesk, extra keys (F1-F12, arrows), pausing the agent, Android packaging.
+
+**Constraints**
+- Uses only page globals of RustDesk's web client: `setByName`, `onVideoFrame`, `onRgba`, `onCursorData`, `onGlobalEvent`, `curConn`. If any is missing, or the plugin is old, RustDesk's own controls stay.
+- The layer never reads RustDesk's password field and sends nothing outside the page.
+- No button or modifier may stay pressed on the PC after the layer hides, the page closes or the app goes to the background.
+
+**Approaches.** (A) Turn on RustDesk's own mouse mode: free, but no hold buttons or modifiers. (B) Synthetic touches into RustDesk's canvas: zoom and cursor stay RustDesk's. (C) Own layer that draws the frames and sends mouse commands: chosen; depends on RustDesk's page globals, so it falls back when they change.
+
+**Builder's calls.** At fit there is nothing to pan, so a 2-finger drag scrolls there. The layer lives in an iframe because RustDesk listens for keys on the whole document. The keyboard sends the difference of a text field, which also covers Vietnamese Telex.

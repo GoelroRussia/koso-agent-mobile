@@ -6,7 +6,7 @@ import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Future<RemotePcStatus> _ask(http.Response answer, {void Function(Uri)? seen}) {
+DashboardClient _client(http.Response answer, {void Function(Uri)? seen}) {
   final client = DashboardClient(
     host: 'gw.test',
     proxied: true,
@@ -17,8 +17,13 @@ Future<RemotePcStatus> _ask(http.Response answer, {void Function(Uri)? seen}) {
     }),
   );
   addTearDown(client.close);
-  return client.remotePcStatus(check: () {});
+  return client;
 }
+
+Future<RemotePcStatus> _ask(
+  http.Response answer, {
+  void Function(Uri)? seen,
+}) => _client(answer, seen: seen).remotePcStatus(check: () {});
 
 http.Response _json(Object body) => http.Response(jsonEncode(body), 200);
 
@@ -47,6 +52,19 @@ void main() {
       expect(status.pluginInstalled, isTrue);
       expect(status.id, isEmpty, reason: '$id');
     }
+  });
+
+  test('the mouse controls, or null from an older plugin', () async {
+    late Uri url;
+    Future<String?> ask(http.Response answer) => _client(
+      answer,
+      seen: (u) => url = u,
+    ).remotePcControls(check: () {});
+    expect(await ask(_json({'engine': 'rustdesk', 'script': '0;'})), '0;');
+    expect(url.path, '/api/plugins/koso_remote_pc/controls');
+    expect(await ask(http.Response('{"detail":"Not Found"}', 404)), isNull);
+    expect(await ask(_json({'script': '0;'})), isNull);
+    expect(await ask(_json({'engine': 'rustdesk', 'script': 1})), isNull);
   });
 
   test('a refused sign-in is an error', () {

@@ -72,6 +72,18 @@ void main() {
     expect(find.textContaining('view https://rustdesk.com'), findsOneWidget);
   });
 
+  test('the mouse controls run only in the web client', () {
+    expect(remotePcIsClient('https://rustdesk.com/web/#/123456789'), isTrue);
+    for (final url in [
+      'about:blank',
+      'http://rustdesk.com/web/',
+      'https://rustdesk.com/pricing',
+      'https://rustdesk.com.evil.test/web/',
+    ]) {
+      expect(remotePcIsClient(url), isFalse, reason: url);
+    }
+  });
+
   test('the page stays on RustDesk', () {
     expect(remotePcAllows('https://rustdesk.com/web/#/1'), isTrue);
     expect(remotePcAllows('about:blank'), isTrue);
