@@ -75,6 +75,7 @@ enum NgDestination {
   models,
   more,
   settings,
+  remotePc,
 }
 
 /// Holds the sidebar's session list so it survives the drawer closing.
@@ -1583,8 +1584,8 @@ class NgSessionsSidebarState extends State<NgSessionsSidebar> {
 
     return Column(
       children: [
-        // Four tiles the user chooses (long-press, or Settings > Chat);
-        // More and Settings always stay.
+        // Tiles the user chooses (long-press, or Settings > Chat); More,
+        // Settings and PC always stay.
         ValueListenableBuilder<List<NgSidebarShortcut>>(
           valueListenable: nextGenSidebarShortcuts,
           builder: (context, shortcuts, _) => Column(
@@ -1594,6 +1595,7 @@ class NgSessionsSidebarState extends State<NgSessionsSidebar> {
                   shortcut(shortcuts, 0),
                   shortcut(shortcuts, 1),
                   shortcut(shortcuts, 2),
+                  shortcut(shortcuts, 4),
                 ],
               ),
               Row(
@@ -1605,6 +1607,15 @@ class NgSessionsSidebarState extends State<NgSessionsSidebar> {
                     ngL.ng_settings,
                     NgDestination.settings,
                   ),
+                  if (isParkedAutomotive)
+                    const Expanded(child: SizedBox.shrink())
+                  else
+                    tile(
+                      Icons.desktop_windows_outlined,
+                      ngL.ng_remote_pc,
+                      NgDestination.remotePc,
+                      key: const ValueKey('ng-sidebar-remote-pc'),
+                    ),
                 ],
               ),
             ],

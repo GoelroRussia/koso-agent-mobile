@@ -2230,7 +2230,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'الإشعارات غير متاحة. استخدم تطبيق KOSO Agent المثبّت وتحقق من الإعدادات ← النظام ← الإشعارات في Windows.';
 
   @override
-  String get windows_notification_diagnostics => 'ما أرسله KOSO Agent إلى Windows';
+  String get windows_notification_diagnostics =>
+      'ما أرسله KOSO Agent إلى Windows';
 
   @override
   String get chat_activity_share => 'مشاركة نشاط المحادثة';
@@ -5852,7 +5853,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get ng_bubbles_android_allowed => 'فقاعات Android مسموح بها لـ KOSO Agent.';
+  String get ng_bubbles_android_allowed =>
+      'فقاعات Android مسموح بها لـ KOSO Agent.';
 
   @override
   String get ng_bubbles_android_allow =>
@@ -6753,7 +6755,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'يبقى الاتصال مفتوحًا في الخلفية حتى يكتمل الردّ، ويظهر إشعار صامت خلال ذلك';
 
   @override
-  String get ng_misc_push_shortcut_title => 'الإشعارات عندما يكون KOSO Agent مغلقًا';
+  String get ng_misc_push_shortcut_title =>
+      'الإشعارات عندما يكون KOSO Agent مغلقًا';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -12341,7 +12344,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get ng_release_notification_foreground => 'كان KOSO Agent ظاهرًا على الشاشة';
+  String get ng_release_notification_foreground =>
+      'كان KOSO Agent ظاهرًا على الشاشة';
 
   @override
   String get ng_release_notification_stopped => 'أُوقفت الجولة';
@@ -18167,7 +18171,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا توجد إجراءات للوكيل في هذه الصفحة بعد.';
 
   @override
-  String get ng_agent_browser_consent_title => 'يريد Hermes فتح صفحة في KOSO Agent';
+  String get ng_agent_browser_consent_title =>
+      'يريد Hermes فتح صفحة في KOSO Agent';
 
   @override
   String get ng_agent_browser_consent_body =>
@@ -18362,7 +18367,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'مرحّل إشعارات يستطيع الموصّل الوصول إليه، مثل مرحّل إشعارات KOSO Agent.';
 
   @override
-  String get ng_server_plugins_relay_for => 'يوصل إشعارات الموصّل إلى KOSO Agent.';
+  String get ng_server_plugins_relay_for =>
+      'يوصل إشعارات الموصّل إلى KOSO Agent.';
 
   @override
   String get ng_server_plugins_relay_note =>
@@ -22845,7 +22851,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'اختر الاختصارات الأربعة الموجودة فوق «المزيد» و«الإعدادات». يمكنك أيضًا الضغط مطولًا على اختصار في الشريط الجانبي.';
+      'اختر الاختصارات الموجودة فوق «المزيد» و«الإعدادات». يمكنك أيضًا الضغط مطولًا على اختصار في الشريط الجانبي.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'تغيير الاختصار';
@@ -23411,4 +23417,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'استخدام النموذج';
+
+  @override
+  String get ng_remote_pc => 'الكمبيوتر';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'يحتاج خادم Hermes هذا إلى إضافة koso_remote_pc. انسخها إلى مجلد الإضافات في الخادم ثم فعّلها.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'برنامج RustDesk غير مثبّت على هذا الكمبيوتر أو ليس له معرّف بعد. ثبّته وافتحه هناك ثم أعد المحاولة.';
 }

@@ -21853,7 +21853,8 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get managed_server_title => 'Osobny serwer zarządzany przez KOSO Agent';
+  String get managed_server_title =>
+      'Osobny serwer zarządzany przez KOSO Agent';
 
   @override
   String get managed_server_existing_core =>
@@ -23159,7 +23160,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Wybierz cztery skróty nad pozycjami Więcej i Ustawienia. Możesz też przytrzymać skrót na pasku bocznym.';
+      'Wybierz skróty nad pozycjami Więcej i Ustawienia. Możesz też przytrzymać skrót na pasku bocznym.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Zmień skrót';
@@ -23728,4 +23729,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Użyj modelu';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Ten serwer Hermes wymaga wtyczki koso_remote_pc. Skopiuj ją do folderu wtyczek serwera i włącz.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk nie jest zainstalowany na tym komputerze lub nie ma jeszcze identyfikatora. Zainstaluj go i otwórz, a potem spróbuj ponownie.';
 }

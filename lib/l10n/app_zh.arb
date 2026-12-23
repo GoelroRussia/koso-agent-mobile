@@ -10334,7 +10334,7 @@
   "maint_queue_details_state": "队列状态",
   "whats_new_539_run_when_idle": "服务器维护现在可以等待并在服务器没有任何运行任务时自动安装群聊更新。",
   "ng_sidebar_shortcuts_title": "侧边栏快捷方式",
-  "ng_sidebar_shortcuts_subtitle": "选择“更多”和“设置”上方的四个快捷方式。也可以在侧边栏中长按快捷方式进行更改。",
+  "ng_sidebar_shortcuts_subtitle": "选择“更多”和“设置”上方的快捷方式。也可以在侧边栏中长按快捷方式进行更改。",
   "ng_sidebar_shortcuts_change": "更改快捷方式",
   "ng_sidebar_shortcuts_fixed": "“更多”和“设置”始终保留在侧边栏中。",
   "ng_sidebar_shortcuts_reset": "恢复默认",
@@ -10505,5 +10505,8 @@
   "ng_custom_model_hint": "使用列表中未显示的模型 ID。",
   "ng_custom_model_provider": "提供商",
   "ng_custom_model_id": "模型 ID",
-  "ng_custom_model_use": "使用模型"
+  "ng_custom_model_use": "使用模型",
+  "ng_remote_pc": "电脑",
+  "ng_remote_pc_no_plugin": "此 Hermes 服务器需要 koso_remote_pc 插件。请将它复制到服务器的插件文件夹并启用。",
+  "ng_remote_pc_no_rustdesk": "这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。"
 }

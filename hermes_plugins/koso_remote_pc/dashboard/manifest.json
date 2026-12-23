@@ -1,0 +1,10 @@
+{
+  "name": "koso_remote_pc",
+  "label": "KOSO remote PC",
+  "description": "Tells the KOSO Agent app this computer's RustDesk ID.",
+  "icon": "Monitor",
+  "version": "1.0.0",
+  "tab": { "path": "/koso-remote-pc", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

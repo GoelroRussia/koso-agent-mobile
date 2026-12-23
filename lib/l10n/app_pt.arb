@@ -10334,7 +10334,7 @@
   "maint_queue_details_state": "Estado da fila",
   "whats_new_539_run_when_idle": "A manutenção do servidor pode agora aguardar e instalar automaticamente a atualização de chat de grupo assim que nada estiver em execução no servidor.",
   "ng_sidebar_shortcuts_title": "Atalhos da barra lateral",
-  "ng_sidebar_shortcuts_subtitle": "Escolha os quatro atalhos acima de Mais e Definições. Também pode manter premido um atalho na barra lateral.",
+  "ng_sidebar_shortcuts_subtitle": "Escolha os atalhos acima de Mais e Definições. Também pode manter premido um atalho na barra lateral.",
   "ng_sidebar_shortcuts_change": "Alterar atalho",
   "ng_sidebar_shortcuts_fixed": "Mais e Definições ficam sempre na barra lateral.",
   "ng_sidebar_shortcuts_reset": "Repor predefinições",
@@ -10505,5 +10505,8 @@
   "ng_custom_model_hint": "Utilize um ID de modelo que não aparece na lista.",
   "ng_custom_model_provider": "Fornecedor",
   "ng_custom_model_id": "ID do modelo",
-  "ng_custom_model_use": "Utilizar modelo"
+  "ng_custom_model_use": "Utilizar modelo",
+  "ng_remote_pc": "PC",
+  "ng_remote_pc_no_plugin": "Este servidor Hermes precisa do plugin koso_remote_pc. Copie-o para a pasta de plugins do servidor e ative-o.",
+  "ng_remote_pc_no_rustdesk": "O RustDesk não está instalado neste computador ou ainda não tem ID. Instale-o e abra-o aí e tente novamente."
 }

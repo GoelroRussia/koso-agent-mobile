@@ -23175,7 +23175,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Wähle die vier Verknüpfungen über „Mehr“ und „Einstellungen“. Du kannst eine Verknüpfung in der Seitenleiste auch lange drücken.';
+      'Wähle die Verknüpfungen über „Mehr“ und „Einstellungen“. Du kannst eine Verknüpfung in der Seitenleiste auch lange drücken.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Verknüpfung ändern';
@@ -23745,4 +23745,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Modell verwenden';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Dieser Hermes-Server braucht das Plugin koso_remote_pc. Kopiere es in den Plugin-Ordner des Servers und aktiviere es.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk ist auf diesem Computer nicht installiert oder hat noch keine ID. Installiere und öffne RustDesk dort und versuche es erneut.';
 }

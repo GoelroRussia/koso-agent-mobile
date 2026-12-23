@@ -37307,7 +37307,7 @@ abstract class AppLocalizations {
   /// Sidebar shortcut setting: Choose the four shortcuts above More and Settings. You can also long-press a shortcut in the sidebar.
   ///
   /// In en, this message translates to:
-  /// **'Choose the four shortcuts above More and Settings. You can also long-press a shortcut in the sidebar.'**
+  /// **'Choose the shortcuts above More and Settings. You can also long-press a shortcut in the sidebar.'**
   String get ng_sidebar_shortcuts_subtitle;
 
   /// Sidebar shortcut setting: Change shortcut
@@ -38263,6 +38263,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use model'**
   String get ng_custom_model_use;
+
+  /// Sidebar tile and page title: the computer's screen, opened with RustDesk.
+  ///
+  /// In en, this message translates to:
+  /// **'PC'**
+  String get ng_remote_pc;
+
+  /// PC page: the connected server lacks the plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'This Hermes server needs the koso_remote_pc plugin. Copy it into the server\'s plugins folder and enable it.'**
+  String get ng_remote_pc_no_plugin;
+
+  /// PC page: the computer has no RustDesk ID.
+  ///
+  /// In en, this message translates to:
+  /// **'RustDesk is not installed on this computer, or it has no ID yet. Install and open RustDesk there, then try again.'**
+  String get ng_remote_pc_no_rustdesk;
 }
 
 class _AppLocalizationsDelegate

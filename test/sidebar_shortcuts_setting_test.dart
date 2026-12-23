@@ -44,7 +44,7 @@ void main() {
       expect(
         find.descendant(
           of: row,
-          matching: find.text('Scheduled · Insights · Capabilities · Discover'),
+          matching: find.text('Scheduled · Insights · Capabilities · Discover · Agents'),
         ),
         findsOneWidget,
       );
@@ -69,7 +69,7 @@ void main() {
       expect(
         find.descendant(
           of: row,
-          matching: find.text('Kanban · Insights · Capabilities · Discover'),
+          matching: find.text('Kanban · Insights · Capabilities · Discover · Agents'),
         ),
         findsOneWidget,
       );

@@ -17780,7 +17780,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ng_server_plugins_title => '서버 플러그인';
 
   @override
-  String get ng_server_plugins_more_subtitle => 'KOSO Agent 기능에 필요한 것을 Hermes에 설치';
+  String get ng_server_plugins_more_subtitle =>
+      'KOSO Agent 기능에 필요한 것을 Hermes에 설치';
 
   @override
   String get ng_server_plugins_intro =>
@@ -22217,7 +22218,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      '더 보기와 설정 위에 있는 바로 가기 4개를 선택하세요. 사이드바에서 바로 가기를 길게 눌러도 됩니다.';
+      '더 보기와 설정 위에 있는 바로 가기를 선택하세요. 사이드바에서 바로 가기를 길게 눌러도 됩니다.';
 
   @override
   String get ng_sidebar_shortcuts_change => '바로 가기 변경';
@@ -22769,4 +22770,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => '모델 사용';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      '이 Hermes 서버에는 koso_remote_pc 플러그인이 필요합니다. 서버의 플러그인 폴더에 복사하고 활성화하세요.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      '이 컴퓨터에 RustDesk가 설치되어 있지 않거나 아직 ID가 없습니다. RustDesk를 설치하고 실행한 뒤 다시 시도하세요.';
 }

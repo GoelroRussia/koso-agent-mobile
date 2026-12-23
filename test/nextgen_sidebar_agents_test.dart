@@ -1375,6 +1375,7 @@ void main() {
           'insights',
           'capabilities',
           'kanban',
+          'agents',
         ]);
         await tester.tap(find.byKey(const ValueKey('ng-sidebar-shortcut-3')));
         await _settle(tester);
@@ -1405,9 +1406,25 @@ void main() {
         await _settle(tester);
         expect(destinations, [NgDestination.kanban, NgDestination.agents]);
 
-        // More and Settings are fixed: not shortcut tiles, no picker.
+        // PC sits right of Settings, in line with the first row's last tile.
+        final pc = find.byKey(const ValueKey('ng-sidebar-remote-pc'));
         expect(
-          find.byKey(const ValueKey('ng-sidebar-shortcut-4')),
+          tester.getCenter(pc).dx,
+          greaterThan(tester.getCenter(find.text('Settings')).dx),
+        );
+        expect(
+          tester.getCenter(pc).dx,
+          tester
+              .getCenter(find.byKey(const ValueKey('ng-sidebar-shortcut-4')))
+              .dx,
+        );
+        await tester.tap(pc);
+        await _settle(tester);
+        expect(destinations.last, NgDestination.remotePc);
+
+        // More, Settings and PC are fixed: not shortcut tiles, no picker.
+        expect(
+          find.byKey(const ValueKey('ng-sidebar-shortcut-5')),
           findsNothing,
         );
         await tester.longPress(find.text('More'));
@@ -1431,6 +1448,7 @@ void main() {
           NgSidebarShortcut.agents,
           NgSidebarShortcut.capabilities,
           NgSidebarShortcut.scheduled,
+          NgSidebarShortcut.insights,
         ]);
 
         // Reset restores the defaults and clears the stored list.

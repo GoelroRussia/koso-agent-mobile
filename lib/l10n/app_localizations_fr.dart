@@ -15976,7 +15976,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Approbations et demandes de saisie qui vous attendent';
 
   @override
-  String get rel_svc_push_channel_background_name => 'KOSO Agent en arrière-plan';
+  String get rel_svc_push_channel_background_name =>
+      'KOSO Agent en arrière-plan';
 
   @override
   String get rel_svc_push_channel_background_description =>
@@ -23270,7 +23271,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Choisissez les quatre raccourcis au-dessus de Plus et Paramètres. Vous pouvez aussi appuyer longuement sur un raccourci dans la barre latérale.';
+      'Choisissez les raccourcis au-dessus de Plus et Paramètres. Vous pouvez aussi appuyer longuement sur un raccourci dans la barre latérale.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Modifier le raccourci';
@@ -23843,4 +23844,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Utiliser le modèle';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Ce serveur Hermes a besoin du plugin koso_remote_pc. Copiez-le dans le dossier des plugins du serveur et activez-le.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk n’est pas installé sur cet ordinateur ou n’a pas encore d’identifiant. Installez-le et ouvrez-le sur place, puis réessayez.';
 }

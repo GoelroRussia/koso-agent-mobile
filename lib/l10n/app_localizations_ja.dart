@@ -7509,7 +7509,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktop_close_to_tray_setting => 'ウィンドウを閉じてもトレイで実行を続ける';
 
   @override
-  String get desktop_tray_unsupported => 'このデスクトップには KOSO Agent が使えるシステムトレイがありません。';
+  String get desktop_tray_unsupported =>
+      'このデスクトップには KOSO Agent が使えるシステムトレイがありません。';
 
   @override
   String get quick_entry_title => 'クイック入力';
@@ -7611,7 +7612,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'エージェントのターンが実行中のときだけアイドルスリープを防ぎます。';
 
   @override
-  String get keep_awake_always_help => 'このデバイスで KOSO Agent が開いている間はアイドルスリープを防ぎます。';
+  String get keep_awake_always_help =>
+      'このデバイスで KOSO Agent が開いている間はアイドルスリープを防ぎます。';
 
   @override
   String get keep_awake_off_help_mobile => '画面は通常どおりオフになります(デフォルト)。';
@@ -7621,7 +7623,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'エージェントのターンが実行中で KOSO Agent が開いている間、画面をオンのままにします。';
 
   @override
-  String get keep_awake_always_help_mobile => 'KOSO Agent が開いている間、画面をオンのままにします。';
+  String get keep_awake_always_help_mobile =>
+      'KOSO Agent が開いている間、画面をオンのままにします。';
 
   @override
   String get ng_token_gateway_has_no_sign_in =>
@@ -17657,7 +17660,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ng_agent_browser_activity_empty => 'このページでのエージェント操作はまだありません。';
 
   @override
-  String get ng_agent_browser_consent_title => 'Hermes が KOSO Agent 内でページを開こうとしています';
+  String get ng_agent_browser_consent_title =>
+      'Hermes が KOSO Agent 内でページを開こうとしています';
 
   @override
   String get ng_agent_browser_consent_body =>
@@ -22207,7 +22211,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      '「もっと見る」と「設定」の上にある4つのショートカットを選びます。サイドバーのショートカットを長押ししても変更できます。';
+      '「もっと見る」と「設定」の上にあるショートカットを選びます。サイドバーのショートカットを長押ししても変更できます。';
 
   @override
   String get ng_sidebar_shortcuts_change => 'ショートカットを変更';
@@ -22761,4 +22765,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'このモデルを使う';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'この Hermes サーバーには koso_remote_pc プラグインが必要です。サーバーのプラグインフォルダーにコピーして有効にしてください。';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'このコンピューターに RustDesk がインストールされていないか、ID がまだありません。RustDesk をインストールして起動してから、もう一度お試しください。';
 }

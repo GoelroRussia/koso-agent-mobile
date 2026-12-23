@@ -6811,7 +6811,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Mantém a ligação aberta em segundo plano até a resposta terminar, com uma notificação discreta';
 
   @override
-  String get ng_misc_push_shortcut_title => 'Notificações com o KOSO Agent fechado';
+  String get ng_misc_push_shortcut_title =>
+      'Notificações com o KOSO Agent fechado';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -8821,7 +8822,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ng_bots_stop_refused => 'Paragem recusada';
 
   @override
-  String get ng_bots_take_over_reason => 'Controlo assumido a partir do KOSO Agent';
+  String get ng_bots_take_over_reason =>
+      'Controlo assumido a partir do KOSO Agent';
 
   @override
   String ng_bots_take_over_failed(String error) {
@@ -12489,7 +12491,8 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get ng_release_notification_foreground => 'O KOSO Agent estava no ecrã';
+  String get ng_release_notification_foreground =>
+      'O KOSO Agent estava no ecrã';
 
   @override
   String get ng_release_notification_stopped => 'o turno foi parado';
@@ -15919,7 +15922,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Aprovações e pedidos de entrada que precisam de si';
 
   @override
-  String get rel_svc_push_channel_background_name => 'KOSO Agent em segundo plano';
+  String get rel_svc_push_channel_background_name =>
+      'KOSO Agent em segundo plano';
 
   @override
   String get rel_svc_push_channel_background_description =>
@@ -21891,7 +21895,8 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get managed_server_title => 'Servidor separado gerenciado pelo KOSO Agent';
+  String get managed_server_title =>
+      'Servidor separado gerenciado pelo KOSO Agent';
 
   @override
   String get managed_server_existing_core =>
@@ -23193,7 +23198,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Escolha os quatro atalhos acima de Mais e Definições. Também pode manter premido um atalho na barra lateral.';
+      'Escolha os atalhos acima de Mais e Definições. Também pode manter premido um atalho na barra lateral.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Alterar atalho';
@@ -23761,6 +23766,17 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Utilizar modelo';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Este servidor Hermes precisa do plugin koso_remote_pc. Copie-o para a pasta de plugins do servidor e ative-o.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'O RustDesk não está instalado neste computador ou ainda não tem ID. Instale-o e abra-o aí e tente novamente.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -30562,7 +30578,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Mantém a conexão ativa em segundo plano até a resposta terminar, com uma notificação silenciosa';
 
   @override
-  String get ng_misc_push_shortcut_title => 'Notificações com o KOSO Agent fechado';
+  String get ng_misc_push_shortcut_title =>
+      'Notificações com o KOSO Agent fechado';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -36234,7 +36251,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get ng_release_notification_foreground => 'O KOSO Agent estava na tela';
+  String get ng_release_notification_foreground =>
+      'O KOSO Agent estava na tela';
 
   @override
   String get ng_release_notification_stopped => 'o turno foi interrompido';
@@ -39652,7 +39670,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Aprovações e solicitações de entrada que precisam de você';
 
   @override
-  String get rel_svc_push_channel_background_name => 'KOSO Agent em segundo plano';
+  String get rel_svc_push_channel_background_name =>
+      'KOSO Agent em segundo plano';
 
   @override
   String get rel_svc_push_channel_background_description =>
@@ -45622,7 +45641,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get managed_server_title => 'Servidor separado gerenciado pelo KOSO Agent';
+  String get managed_server_title =>
+      'Servidor separado gerenciado pelo KOSO Agent';
 
   @override
   String get managed_server_existing_core =>
@@ -46923,7 +46943,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Escolha os quatro atalhos acima de Mais e Configurações. Você também pode tocar e segurar um atalho na barra lateral.';
+      'Escolha os atalhos acima de Mais e Configurações. Você também pode tocar e segurar um atalho na barra lateral.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Alterar atalho';
@@ -47491,4 +47511,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_custom_model_use => 'Usar modelo';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Este servidor Hermes precisa do plugin koso_remote_pc. Copie-o para a pasta de plugins do servidor e ative-o.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'O RustDesk não está instalado neste computador ou ainda não tem ID. Instale e abra o RustDesk nele e tente de novo.';
 }

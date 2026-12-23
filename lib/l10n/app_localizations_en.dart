@@ -6752,7 +6752,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps the connection open in the background until the reply finishes, with a quiet notification';
 
   @override
-  String get ng_misc_push_shortcut_title => 'Notifications when KOSO Agent is closed';
+  String get ng_misc_push_shortcut_title =>
+      'Notifications when KOSO Agent is closed';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -22862,7 +22863,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Choose the four shortcuts above More and Settings. You can also long-press a shortcut in the sidebar.';
+      'Choose the shortcuts above More and Settings. You can also long-press a shortcut in the sidebar.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Change shortcut';
@@ -23430,4 +23431,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Use model';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'This Hermes server needs the koso_remote_pc plugin. Copy it into the server\'s plugins folder and enable it.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk is not installed on this computer, or it has no ID yet. Install and open RustDesk there, then try again.';
 }

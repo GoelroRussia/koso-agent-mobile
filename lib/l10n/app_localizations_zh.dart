@@ -6562,7 +6562,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_recent_notifications => '最近通知';
 
   @override
-  String get ng_recent_notifications_hint => 'KOSO Agent 嘗試發布的內容，以及 Android 是否顯示了通知';
+  String get ng_recent_notifications_hint =>
+      'KOSO Agent 嘗試發布的內容，以及 Android 是否顯示了通知';
 
   @override
   String get ng_recent_notifications_empty =>
@@ -7362,7 +7363,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktop_tray_setting => '在系统托盘或菜单栏中显示 KOSO Agent';
 
   @override
-  String get desktop_tray_setting_help => '可通过图标打开 KOSO Agent、开始聊天、打开快速输入、暂停通知或退出。';
+  String get desktop_tray_setting_help =>
+      '可通过图标打开 KOSO Agent、开始聊天、打开快速输入、暂停通知或退出。';
 
   @override
   String get desktop_close_to_tray_setting => '关闭窗口后继续在托盘中运行';
@@ -15800,7 +15802,8 @@ class AppLocalizationsZh extends AppLocalizations {
       '回复中的文件链接现在会在 KOSO Agent 内打开，不再要求使用其他应用。电子邮件和电话链接也可以打开。';
 
   @override
-  String get whats_new_510_nextgen => 'KOSO Agent 现在在所有平台上使用 NextGen 界面。经典模式已移除。';
+  String get whats_new_510_nextgen =>
+      'KOSO Agent 现在在所有平台上使用 NextGen 界面。经典模式已移除。';
 
   @override
   String get whats_new_510_picker => '全新模型选择轮盘：转到某个提供商并点按，然后选择模型。返回会回到提供商列表。';
@@ -16361,7 +16364,8 @@ class AppLocalizationsZh extends AppLocalizations {
       'Hermes 可以查看日历和联系人、使用你的位置、打开链接和应用、起草短信和通话草稿以及使用剪贴板：仅在此开关开启时、仅限你允许的类别，且在更改任何内容前都会先征求确认。';
 
   @override
-  String get ng_phone_use_play_note => 'Google Play 版 KOSO Agent 不包含读取屏幕和控制屏幕的功能。';
+  String get ng_phone_use_play_note =>
+      'Google Play 版 KOSO Agent 不包含读取屏幕和控制屏幕的功能。';
 
   @override
   String get ng_phone_use_intro_servers =>
@@ -16417,7 +16421,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_phone_use_access_a11y_title => '无障碍服务';
 
   @override
-  String get ng_phone_use_access_a11y_fix => '读取和控制屏幕所需。请开启“KOSO Agent phone use”。';
+  String get ng_phone_use_access_a11y_fix =>
+      '读取和控制屏幕所需。请开启“KOSO Agent phone use”。';
 
   @override
   String get ng_phone_use_access_notifications_title => '通知使用权';
@@ -17392,7 +17397,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_server_plugins_title => '服务器插件';
 
   @override
-  String get ng_server_plugins_more_subtitle => '在你的 Hermes 上安装 KOSO Agent 功能所需的插件';
+  String get ng_server_plugins_more_subtitle =>
+      '在你的 Hermes 上安装 KOSO Agent 功能所需的插件';
 
   @override
   String get ng_server_plugins_intro =>
@@ -17430,7 +17436,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get ng_server_plugins_unavailable => '这台 Hermes 不支持从 KOSO Agent 列出或安装插件。';
+  String get ng_server_plugins_unavailable =>
+      '这台 Hermes 不支持从 KOSO Agent 列出或安装插件。';
 
   @override
   String get ng_server_plugins_also_needed => '还需要';
@@ -17456,7 +17463,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_server_plugins_connector_for => '为推送通知配对此设备。';
 
   @override
-  String get ng_server_plugins_connector_note => '连接器可以访问的推送中继，例如 KOSO Agent 推送中继。';
+  String get ng_server_plugins_connector_note =>
+      '连接器可以访问的推送中继，例如 KOSO Agent 推送中继。';
 
   @override
   String get ng_server_plugins_relay_for => '把连接器的通知送到 KOSO Agent。';
@@ -17609,7 +17617,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get ng_room_no_server_settings => '此 Hermes 服务器不支持从 KOSO Agent 修改群聊设置。';
+  String get ng_room_no_server_settings =>
+      '此 Hermes 服务器不支持从 KOSO Agent 修改群聊设置。';
 
   @override
   String get ng_h1se_inbox_title => '收件箱';
@@ -21718,7 +21727,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      '选择“更多”和“设置”上方的四个快捷方式。也可以在侧边栏中长按快捷方式进行更改。';
+      '选择“更多”和“设置”上方的快捷方式。也可以在侧边栏中长按快捷方式进行更改。';
 
   @override
   String get ng_sidebar_shortcuts_change => '更改快捷方式';
@@ -21810,7 +21819,8 @@ class AppLocalizationsZh extends AppLocalizations {
       '使用内置 Tailscale 的连接现在可以用于聊天和语音，Kanban 不可用提示也可以关闭或停用。';
 
   @override
-  String get whats_new_540_car => '车辆连接期间，即使手机上开着 KOSO Agent，回复也会发送到车上朗读（设置 › 通知）。';
+  String get whats_new_540_car =>
+      '车辆连接期间，即使手机上开着 KOSO Agent，回复也会发送到车上朗读（设置 › 通知）。';
 
   @override
   String get whats_new_541_server_update_retry =>
@@ -21991,7 +22001,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_fr_where_title => 'Hermes 应该运行在哪里？';
 
   @override
-  String get ng_fr_where_body => 'Hermes 是智能体，KOSO Agent 是你与它对话的方式。你可以稍后添加更多位置。';
+  String get ng_fr_where_body =>
+      'Hermes 是智能体，KOSO Agent 是你与它对话的方式。你可以稍后添加更多位置。';
 
   @override
   String get ng_fr_where_phone => '在这部手机上';
@@ -22039,7 +22050,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_fr_ssh_button => '通过 SSH 安装';
 
   @override
-  String get ng_fr_ssh_dialog_body => '使用该电脑的用户名和密码登录。KOSO Agent 只会使用一次密码，绝不保存。';
+  String get ng_fr_ssh_dialog_body =>
+      '使用该电脑的用户名和密码登录。KOSO Agent 只会使用一次密码，绝不保存。';
 
   @override
   String get ng_fr_ssh_host_helper =>
@@ -22256,6 +22268,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => '使用模型';
+
+  @override
+  String get ng_remote_pc => '电脑';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      '此 Hermes 服务器需要 koso_remote_pc 插件。请将它复制到服务器的插件文件夹并启用。';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      '这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -28816,7 +28839,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_recent_notifications => '最近通知';
 
   @override
-  String get ng_recent_notifications_hint => 'KOSO Agent 尝试发布的内容，以及 Android 是否显示了通知';
+  String get ng_recent_notifications_hint =>
+      'KOSO Agent 尝试发布的内容，以及 Android 是否显示了通知';
 
   @override
   String get ng_recent_notifications_empty =>
@@ -29616,7 +29640,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get desktop_tray_setting => '在系统托盘或菜单栏中显示 KOSO Agent';
 
   @override
-  String get desktop_tray_setting_help => '可通过图标打开 KOSO Agent、开始聊天、打开快速输入、暂停通知或退出。';
+  String get desktop_tray_setting_help =>
+      '可通过图标打开 KOSO Agent、开始聊天、打开快速输入、暂停通知或退出。';
 
   @override
   String get desktop_close_to_tray_setting => '关闭窗口后继续在托盘中运行';
@@ -38054,7 +38079,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '回复中的文件链接现在会在 KOSO Agent 内打开，不再要求使用其他应用。电子邮件和电话链接也可以打开。';
 
   @override
-  String get whats_new_510_nextgen => 'KOSO Agent 现在在所有平台上使用 NextGen 界面。经典模式已移除。';
+  String get whats_new_510_nextgen =>
+      'KOSO Agent 现在在所有平台上使用 NextGen 界面。经典模式已移除。';
 
   @override
   String get whats_new_510_picker => '全新模型选择轮盘：转到某个提供商并点按，然后选择模型。返回会回到提供商列表。';
@@ -38615,7 +38641,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'Hermes 可以查看日历和联系人、使用你的位置、打开链接和应用、起草短信和通话草稿以及使用剪贴板：仅在此开关开启时、仅限你允许的类别，且在更改任何内容前都会先征求确认。';
 
   @override
-  String get ng_phone_use_play_note => 'Google Play 版 KOSO Agent 不包含读取屏幕和控制屏幕的功能。';
+  String get ng_phone_use_play_note =>
+      'Google Play 版 KOSO Agent 不包含读取屏幕和控制屏幕的功能。';
 
   @override
   String get ng_phone_use_intro_servers =>
@@ -38671,7 +38698,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_phone_use_access_a11y_title => '无障碍服务';
 
   @override
-  String get ng_phone_use_access_a11y_fix => '读取和控制屏幕所需。请开启“KOSO Agent phone use”。';
+  String get ng_phone_use_access_a11y_fix =>
+      '读取和控制屏幕所需。请开启“KOSO Agent phone use”。';
 
   @override
   String get ng_phone_use_access_notifications_title => '通知使用权';
@@ -39646,7 +39674,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_server_plugins_title => '服务器插件';
 
   @override
-  String get ng_server_plugins_more_subtitle => '在你的 Hermes 上安装 KOSO Agent 功能所需的插件';
+  String get ng_server_plugins_more_subtitle =>
+      '在你的 Hermes 上安装 KOSO Agent 功能所需的插件';
 
   @override
   String get ng_server_plugins_intro =>
@@ -39684,7 +39713,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get ng_server_plugins_unavailable => '这台 Hermes 不支持从 KOSO Agent 列出或安装插件。';
+  String get ng_server_plugins_unavailable =>
+      '这台 Hermes 不支持从 KOSO Agent 列出或安装插件。';
 
   @override
   String get ng_server_plugins_also_needed => '还需要';
@@ -39710,7 +39740,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_server_plugins_connector_for => '为推送通知配对此设备。';
 
   @override
-  String get ng_server_plugins_connector_note => '连接器可以访问的推送中继，例如 KOSO Agent 推送中继。';
+  String get ng_server_plugins_connector_note =>
+      '连接器可以访问的推送中继，例如 KOSO Agent 推送中继。';
 
   @override
   String get ng_server_plugins_relay_for => '把连接器的通知送到 KOSO Agent。';
@@ -39863,7 +39894,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get ng_room_no_server_settings => '此 Hermes 服务器不支持从 KOSO Agent 修改群聊设置。';
+  String get ng_room_no_server_settings =>
+      '此 Hermes 服务器不支持从 KOSO Agent 修改群聊设置。';
 
   @override
   String get ng_h1se_inbox_title => '收件箱';
@@ -43972,7 +44004,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      '选择“更多”和“设置”上方的四个快捷方式。也可以在侧边栏中长按快捷方式进行更改。';
+      '选择“更多”和“设置”上方的快捷方式。也可以在侧边栏中长按快捷方式进行更改。';
 
   @override
   String get ng_sidebar_shortcuts_change => '更改快捷方式';
@@ -44064,7 +44096,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '使用内置 Tailscale 的连接现在可以用于聊天和语音，Kanban 不可用提示也可以关闭或停用。';
 
   @override
-  String get whats_new_540_car => '车辆连接期间，即使手机上开着 KOSO Agent，回复也会发送到车上朗读（设置 › 通知）。';
+  String get whats_new_540_car =>
+      '车辆连接期间，即使手机上开着 KOSO Agent，回复也会发送到车上朗读（设置 › 通知）。';
 
   @override
   String get whats_new_541_server_update_retry =>
@@ -44245,7 +44278,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_fr_where_title => 'Hermes 应该运行在哪里？';
 
   @override
-  String get ng_fr_where_body => 'Hermes 是智能体，KOSO Agent 是你与它对话的方式。你可以稍后添加更多位置。';
+  String get ng_fr_where_body =>
+      'Hermes 是智能体，KOSO Agent 是你与它对话的方式。你可以稍后添加更多位置。';
 
   @override
   String get ng_fr_where_phone => '在这部手机上';
@@ -44293,7 +44327,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_fr_ssh_button => '通过 SSH 安装';
 
   @override
-  String get ng_fr_ssh_dialog_body => '使用该电脑的用户名和密码登录。KOSO Agent 只会使用一次密码，绝不保存。';
+  String get ng_fr_ssh_dialog_body =>
+      '使用该电脑的用户名和密码登录。KOSO Agent 只会使用一次密码，绝不保存。';
 
   @override
   String get ng_fr_ssh_host_helper =>
@@ -44510,6 +44545,17 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_custom_model_use => '使用模型';
+
+  @override
+  String get ng_remote_pc => '电脑';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      '此 Hermes 服务器需要 koso_remote_pc 插件。请将它复制到服务器的插件文件夹并启用。';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      '这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -51072,7 +51118,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get ng_recent_notifications => '最近通知';
 
   @override
-  String get ng_recent_notifications_hint => 'KOSO Agent 嘗試發布的內容，以及 Android 是否顯示了通知';
+  String get ng_recent_notifications_hint =>
+      'KOSO Agent 嘗試發布的內容，以及 Android 是否顯示了通知';
 
   @override
   String get ng_recent_notifications_empty =>
@@ -51876,7 +51923,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get desktop_tray_setting => '在系統匣或選單列中顯示 KOSO Agent';
 
   @override
-  String get desktop_tray_setting_help => '可透過圖示開啟 KOSO Agent、開始聊天、開啟快速輸入、暫停通知或結束。';
+  String get desktop_tray_setting_help =>
+      '可透過圖示開啟 KOSO Agent、開始聊天、開啟快速輸入、暫停通知或結束。';
 
   @override
   String get desktop_close_to_tray_setting => '關閉視窗後繼續在系統匣中執行';
@@ -60318,7 +60366,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '回覆中的檔案連結現在會在 KOSO Agent 內開啟，不再要求使用其他應用程式。電子郵件和電話連結也可以開啟。';
 
   @override
-  String get whats_new_510_nextgen => 'KOSO Agent 現在在所有平台上使用 NextGen 介面。經典模式已移除。';
+  String get whats_new_510_nextgen =>
+      'KOSO Agent 現在在所有平台上使用 NextGen 介面。經典模式已移除。';
 
   @override
   String get whats_new_510_picker => '全新模型選擇轉盤：轉到某個供應商並點按，再選擇模型。返回會回到供應商清單。';
@@ -60879,7 +60928,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'Hermes 可以查看行事曆和聯絡人、使用你的位置、開啟連結和 App、起草訊息與通話草稿以及使用剪貼簿：僅在此開關開啟時、僅限你允許的類別，且在變更任何內容前都會先徵求確認。';
 
   @override
-  String get ng_phone_use_play_note => 'Google Play 版 KOSO Agent 不包含讀取螢幕和控制螢幕的功能。';
+  String get ng_phone_use_play_note =>
+      'Google Play 版 KOSO Agent 不包含讀取螢幕和控制螢幕的功能。';
 
   @override
   String get ng_phone_use_intro_servers =>
@@ -60935,7 +60985,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get ng_phone_use_access_a11y_title => '協助工具服務';
 
   @override
-  String get ng_phone_use_access_a11y_fix => '讀取和控制螢幕所需。請開啟「KOSO Agent phone use」。';
+  String get ng_phone_use_access_a11y_fix =>
+      '讀取和控制螢幕所需。請開啟「KOSO Agent phone use」。';
 
   @override
   String get ng_phone_use_access_notifications_title => '通知存取權';
@@ -61911,7 +61962,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get ng_server_plugins_title => '伺服器外掛';
 
   @override
-  String get ng_server_plugins_more_subtitle => '在你的 Hermes 上安裝 KOSO Agent 功能所需的外掛';
+  String get ng_server_plugins_more_subtitle =>
+      '在你的 Hermes 上安裝 KOSO Agent 功能所需的外掛';
 
   @override
   String get ng_server_plugins_intro =>
@@ -61949,7 +62001,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get ng_server_plugins_unavailable => '這台 Hermes 不支援從 KOSO Agent 列出或安裝外掛。';
+  String get ng_server_plugins_unavailable =>
+      '這台 Hermes 不支援從 KOSO Agent 列出或安裝外掛。';
 
   @override
   String get ng_server_plugins_also_needed => '還需要';
@@ -61975,7 +62028,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get ng_server_plugins_connector_for => '為推播通知配對此裝置。';
 
   @override
-  String get ng_server_plugins_connector_note => '連接器可以連上的推播中繼，例如 KOSO Agent 推播中繼。';
+  String get ng_server_plugins_connector_note =>
+      '連接器可以連上的推播中繼，例如 KOSO Agent 推播中繼。';
 
   @override
   String get ng_server_plugins_relay_for => '把連接器的通知送到 KOSO Agent。';
@@ -62128,7 +62182,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get ng_room_no_server_settings => '此 Hermes 伺服器不支援從 KOSO Agent 變更群組設定。';
+  String get ng_room_no_server_settings =>
+      '此 Hermes 伺服器不支援從 KOSO Agent 變更群組設定。';
 
   @override
   String get ng_h1se_inbox_title => '收件匣';
@@ -66238,7 +66293,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      '選擇「更多」和「設定」上方的四個捷徑。也可以在側邊欄中長按捷徑進行變更。';
+      '選擇「更多」和「設定」上方的捷徑。也可以在側邊欄中長按捷徑進行變更。';
 
   @override
   String get ng_sidebar_shortcuts_change => '變更捷徑';
@@ -66330,7 +66385,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '使用內建 Tailscale 的連線現在可以用於聊天和語音，Kanban 無法使用的提示也可以關閉或停用。';
 
   @override
-  String get whats_new_540_car => '車輛連線期間，即使手機上開著 KOSO Agent，回覆也會傳送到車上朗讀（設定 › 通知）。';
+  String get whats_new_540_car =>
+      '車輛連線期間，即使手機上開著 KOSO Agent，回覆也會傳送到車上朗讀（設定 › 通知）。';
 
   @override
   String get whats_new_541_server_update_retry =>
@@ -66511,7 +66567,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get ng_fr_where_title => '要在哪裡執行 Hermes？';
 
   @override
-  String get ng_fr_where_body => 'Hermes 是代理，KOSO Agent 是你與它對話的方式。之後隨時都能新增其他位置。';
+  String get ng_fr_where_body =>
+      'Hermes 是代理，KOSO Agent 是你與它對話的方式。之後隨時都能新增其他位置。';
 
   @override
   String get ng_fr_where_phone => '在這支手機上';
@@ -66560,7 +66617,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get ng_fr_ssh_button => '透過 SSH 安裝';
 
   @override
-  String get ng_fr_ssh_dialog_body => '請使用該電腦的使用者名稱與密碼登入。KOSO Agent 只會使用密碼一次，絕不儲存。';
+  String get ng_fr_ssh_dialog_body =>
+      '請使用該電腦的使用者名稱與密碼登入。KOSO Agent 只會使用密碼一次，絕不儲存。';
 
   @override
   String get ng_fr_ssh_host_helper =>
@@ -66777,4 +66835,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get ng_custom_model_use => '使用模型';
+
+  @override
+  String get ng_remote_pc => '電腦';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      '此 Hermes 伺服器需要 koso_remote_pc 外掛程式。請將它複製到伺服器的外掛程式資料夾並啟用。';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      '這台電腦未安裝 RustDesk，或尚無 ID。請在電腦上安裝並開啟 RustDesk，然後重試。';
 }

@@ -10334,7 +10334,7 @@
   "maint_queue_details_state": "Warteschlangenstatus",
   "whats_new_539_run_when_idle": "Die Serverwartung kann jetzt warten und das Gruppenchat-Update automatisch installieren, sobald auf deinem Server nichts mehr läuft.",
   "ng_sidebar_shortcuts_title": "Seitenleisten-Verknüpfungen",
-  "ng_sidebar_shortcuts_subtitle": "Wähle die vier Verknüpfungen über „Mehr“ und „Einstellungen“. Du kannst eine Verknüpfung in der Seitenleiste auch lange drücken.",
+  "ng_sidebar_shortcuts_subtitle": "Wähle die Verknüpfungen über „Mehr“ und „Einstellungen“. Du kannst eine Verknüpfung in der Seitenleiste auch lange drücken.",
   "ng_sidebar_shortcuts_change": "Verknüpfung ändern",
   "ng_sidebar_shortcuts_fixed": "„Mehr“ und „Einstellungen“ bleiben immer in der Seitenleiste.",
   "ng_sidebar_shortcuts_reset": "Auf Standard zurücksetzen",
@@ -10505,5 +10505,8 @@
   "ng_custom_model_hint": "Eine Modell-ID verwenden, die nicht in der Liste steht.",
   "ng_custom_model_provider": "Anbieter",
   "ng_custom_model_id": "Modell-ID",
-  "ng_custom_model_use": "Modell verwenden"
+  "ng_custom_model_use": "Modell verwenden",
+  "ng_remote_pc": "PC",
+  "ng_remote_pc_no_plugin": "Dieser Hermes-Server braucht das Plugin koso_remote_pc. Kopiere es in den Plugin-Ordner des Servers und aktiviere es.",
+  "ng_remote_pc_no_rustdesk": "RustDesk ist auf diesem Computer nicht installiert oder hat noch keine ID. Installiere und öffne RustDesk dort und versuche es erneut."
 }

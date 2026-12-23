@@ -11292,7 +11292,7 @@
   "maint_queue_details_state": "佇列狀態",
   "whats_new_539_run_when_idle": "伺服器維護現在可以等待並在伺服器沒有任何執行中的工作時自動安裝群組聊天更新。",
   "ng_sidebar_shortcuts_title": "側邊欄捷徑",
-  "ng_sidebar_shortcuts_subtitle": "選擇「更多」和「設定」上方的四個捷徑。也可以在側邊欄中長按捷徑進行變更。",
+  "ng_sidebar_shortcuts_subtitle": "選擇「更多」和「設定」上方的捷徑。也可以在側邊欄中長按捷徑進行變更。",
   "ng_sidebar_shortcuts_change": "變更捷徑",
   "ng_sidebar_shortcuts_fixed": "「更多」和「設定」一律保留在側邊欄中。",
   "ng_sidebar_shortcuts_reset": "還原預設值",
@@ -11463,5 +11463,8 @@
   "ng_custom_model_hint": "使用清單中未顯示的模型 ID。",
   "ng_custom_model_provider": "供應商",
   "ng_custom_model_id": "模型 ID",
-  "ng_custom_model_use": "使用模型"
+  "ng_custom_model_use": "使用模型",
+  "ng_remote_pc": "電腦",
+  "ng_remote_pc_no_plugin": "此 Hermes 伺服器需要 koso_remote_pc 外掛程式。請將它複製到伺服器的外掛程式資料夾並啟用。",
+  "ng_remote_pc_no_rustdesk": "這台電腦未安裝 RustDesk，或尚無 ID。請在電腦上安裝並開啟 RustDesk，然後重試。"
 }

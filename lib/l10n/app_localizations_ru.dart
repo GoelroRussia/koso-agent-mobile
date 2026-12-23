@@ -2239,7 +2239,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Уведомления недоступны. Используйте установленное приложение KOSO Agent и проверьте Параметры → Система → Уведомления в Windows.';
 
   @override
-  String get windows_notification_diagnostics => 'Что KOSO Agent передал в Windows';
+  String get windows_notification_diagnostics =>
+      'Что KOSO Agent передал в Windows';
 
   @override
   String get chat_activity_share => 'Делиться активностью в чате';
@@ -5894,7 +5895,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get ng_bubbles_android_allowed => 'Пузыри Android разрешены для KOSO Agent.';
+  String get ng_bubbles_android_allowed =>
+      'Пузыри Android разрешены для KOSO Agent.';
 
   @override
   String get ng_bubbles_android_allow =>
@@ -6799,7 +6801,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Поддерживает соединение в фоновом режиме, пока не будет готов ответ, и показывает тихое уведомление';
 
   @override
-  String get ng_misc_push_shortcut_title => 'Уведомления, когда KOSO Agent закрыт';
+  String get ng_misc_push_shortcut_title =>
+      'Уведомления, когда KOSO Agent закрыт';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -12477,7 +12480,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get ng_release_notification_foreground => 'KOSO Agent был открыт на экране';
+  String get ng_release_notification_foreground =>
+      'KOSO Agent был открыт на экране';
 
   @override
   String get ng_release_notification_stopped => 'ход был остановлен';
@@ -21836,7 +21840,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get managed_server_title => 'Отдельный сервер под управлением KOSO Agent';
+  String get managed_server_title =>
+      'Отдельный сервер под управлением KOSO Agent';
 
   @override
   String get managed_server_existing_core =>
@@ -23136,7 +23141,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Выберите четыре ярлыка над пунктами «Ещё» и «Настройки». Также можно нажать и удерживать ярлык на боковой панели.';
+      'Выберите ярлыки над пунктами «Ещё» и «Настройки». Также можно нажать и удерживать ярлык на боковой панели.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Изменить ярлык';
@@ -23706,4 +23711,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Использовать модель';
+
+  @override
+  String get ng_remote_pc => 'ПК';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Этому серверу Hermes нужен плагин koso_remote_pc. Скопируйте его в папку плагинов сервера и включите.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk не установлен на этом компьютере или у него ещё нет ID. Установите и откройте RustDesk там, затем повторите попытку.';
 }

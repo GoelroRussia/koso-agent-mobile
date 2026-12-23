@@ -10334,7 +10334,7 @@
   "maint_queue_details_state": "キューの状態",
   "whats_new_539_run_when_idle": "サーバーメンテナンスで、サーバーに実行中の処理がなくなるまで待機し、グループチャットの更新を自動でインストールできるようになりました。",
   "ng_sidebar_shortcuts_title": "サイドバーのショートカット",
-  "ng_sidebar_shortcuts_subtitle": "「もっと見る」と「設定」の上にある4つのショートカットを選びます。サイドバーのショートカットを長押ししても変更できます。",
+  "ng_sidebar_shortcuts_subtitle": "「もっと見る」と「設定」の上にあるショートカットを選びます。サイドバーのショートカットを長押ししても変更できます。",
   "ng_sidebar_shortcuts_change": "ショートカットを変更",
   "ng_sidebar_shortcuts_fixed": "「もっと見る」と「設定」は常にサイドバーに表示されます。",
   "ng_sidebar_shortcuts_reset": "既定に戻す",
@@ -10505,5 +10505,8 @@
   "ng_custom_model_hint": "一覧にないモデル ID を使います。",
   "ng_custom_model_provider": "プロバイダー",
   "ng_custom_model_id": "モデル ID",
-  "ng_custom_model_use": "このモデルを使う"
+  "ng_custom_model_use": "このモデルを使う",
+  "ng_remote_pc": "PC",
+  "ng_remote_pc_no_plugin": "この Hermes サーバーには koso_remote_pc プラグインが必要です。サーバーのプラグインフォルダーにコピーして有効にしてください。",
+  "ng_remote_pc_no_rustdesk": "このコンピューターに RustDesk がインストールされていないか、ID がまだありません。RustDesk をインストールして起動してから、もう一度お試しください。"
 }

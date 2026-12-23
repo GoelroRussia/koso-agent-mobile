@@ -152,7 +152,7 @@ Future<void> showSidebarShortcutPicker(
   }
 }
 
-/// Settings row: one compact line listing the four tiles. Tapping it opens a
+/// Settings row: one compact line listing the changeable tiles. Tapping it opens a
 /// sheet with one row per changeable tile, plus reset. Kept to a single row so
 /// the Chat & sessions settings below it stay where they were.
 class NgSidebarShortcutsSetting extends StatelessWidget {

@@ -17077,7 +17077,7 @@
   "maint_queue_details_state": "Stan kolejki",
   "whats_new_539_run_when_idle": "Konserwacja serwera może teraz poczekać i automatycznie zainstalować aktualizację czatów grupowych, gdy na serwerze nic nie działa.",
   "ng_sidebar_shortcuts_title": "Skróty na pasku bocznym",
-  "ng_sidebar_shortcuts_subtitle": "Wybierz cztery skróty nad pozycjami Więcej i Ustawienia. Możesz też przytrzymać skrót na pasku bocznym.",
+  "ng_sidebar_shortcuts_subtitle": "Wybierz skróty nad pozycjami Więcej i Ustawienia. Możesz też przytrzymać skrót na pasku bocznym.",
   "ng_sidebar_shortcuts_change": "Zmień skrót",
   "ng_sidebar_shortcuts_fixed": "Więcej i Ustawienia zawsze zostają na pasku bocznym.",
   "ng_sidebar_shortcuts_reset": "Przywróć domyślne",
@@ -17248,5 +17248,8 @@
   "ng_custom_model_hint": "Użyj identyfikatora modelu, którego nie ma na liście.",
   "ng_custom_model_provider": "Dostawca",
   "ng_custom_model_id": "Identyfikator modelu",
-  "ng_custom_model_use": "Użyj modelu"
+  "ng_custom_model_use": "Użyj modelu",
+  "ng_remote_pc": "PC",
+  "ng_remote_pc_no_plugin": "Ten serwer Hermes wymaga wtyczki koso_remote_pc. Skopiuj ją do folderu wtyczek serwera i włącz.",
+  "ng_remote_pc_no_rustdesk": "RustDesk nie jest zainstalowany na tym komputerze lub nie ma jeszcze identyfikatora. Zainstaluj go i otwórz, a potem spróbuj ponownie."
 }

@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Pages the four changeable sidebar shortcut tiles can open. More and
-/// Settings always sit beside them and are not part of this list.
+/// Pages the changeable sidebar shortcut tiles can open. More, Settings and PC
+/// always sit beside them and are not part of this list.
 enum NgSidebarShortcut {
   scheduled,
   insights,
@@ -17,13 +17,15 @@ enum NgSidebarShortcut {
   models,
 }
 
-/// The four changeable tiles, in order (first row, then the start of the
-/// second row). Their values are always distinct.
+/// The changeable tiles: the first three of the first row, the start of the
+/// second row, then the end of the first row. That last one was added later, so
+/// a list stored by an older app keeps its places. Values are always distinct.
 const List<NgSidebarShortcut> ngDefaultSidebarShortcuts = [
   NgSidebarShortcut.scheduled,
   NgSidebarShortcut.insights,
   NgSidebarShortcut.capabilities,
   NgSidebarShortcut.discover,
+  NgSidebarShortcut.agents,
 ];
 
 const ngSidebarShortcutsKey = 'nextgen_sidebar_shortcuts';
@@ -33,7 +35,7 @@ final ValueNotifier<List<NgSidebarShortcut>> nextGenSidebarShortcuts =
 
 /// Reads a stored list leniently: unknown or repeated names fall back to the
 /// default for that slot, or to the first unused shortcut, so a list from a
-/// newer or older app still gives four distinct tiles.
+/// newer or older app still gives distinct tiles.
 List<NgSidebarShortcut> normaliseSidebarShortcuts(List<String>? stored) {
   final byName = {for (final s in NgSidebarShortcut.values) s.name: s};
   final slots = List<NgSidebarShortcut?>.filled(

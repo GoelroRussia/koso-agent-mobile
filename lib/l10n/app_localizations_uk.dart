@@ -2233,7 +2233,8 @@ class AppLocalizationsUk extends AppLocalizations {
       'Сповіщення недоступні. Використовуйте встановлений застосунок KOSO Agent і перевірте Параметри → Система → Сповіщення у Windows.';
 
   @override
-  String get windows_notification_diagnostics => 'Що KOSO Agent передав до Windows';
+  String get windows_notification_diagnostics =>
+      'Що KOSO Agent передав до Windows';
 
   @override
   String get chat_activity_share => 'Повідомляти про активність у чаті';
@@ -6797,7 +6798,8 @@ class AppLocalizationsUk extends AppLocalizations {
       'Підтримує з’єднання у фоновому режимі, доки відповідь не буде готова, і показує тихе сповіщення';
 
   @override
-  String get ng_misc_push_shortcut_title => 'Сповіщення, коли KOSO Agent закрито';
+  String get ng_misc_push_shortcut_title =>
+      'Сповіщення, коли KOSO Agent закрито';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -23123,7 +23125,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Виберіть чотири ярлики над пунктами «Ще» та «Налаштування». Також можна натиснути й утримувати ярлик на бічній панелі.';
+      'Виберіть ярлики над пунктами «Ще» та «Налаштування». Також можна натиснути й утримувати ярлик на бічній панелі.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Змінити ярлик';
@@ -23693,4 +23695,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Використати модель';
+
+  @override
+  String get ng_remote_pc => 'ПК';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Цьому серверу Hermes потрібен плагін koso_remote_pc. Скопіюйте його до папки плагінів сервера й увімкніть.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk не встановлено на цьому комп’ютері або він ще не має ID. Встановіть і відкрийте RustDesk там, а потім повторіть спробу.';
 }

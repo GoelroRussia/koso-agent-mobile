@@ -57,6 +57,7 @@ import '../../core/screens/skills_screen.dart';
 import 'models_page.dart';
 import 'projects_page.dart';
 import 'nextgen_scope.dart';
+import 'remote_pc_page.dart';
 import 'scheduled_page.dart';
 import 'session_housekeeping_page.dart';
 import 'sessions_sidebar.dart';
@@ -1680,7 +1681,10 @@ class _NgMainPageState extends State<_NgMainContent>
     SettingsCategory? settingsCategory,
     String? settingsTarget,
   }) {
-    if (d == NgDestination.discover && isParkedAutomotive) return;
+    if (isParkedAutomotive &&
+        (d == NgDestination.discover || d == NgDestination.remotePc)) {
+      return;
+    }
     _scaffold.currentState?.closeDrawer();
     final Widget page = switch (d) {
       NgDestination.scheduled => NgScheduledPage(
@@ -1760,12 +1764,19 @@ class _NgMainPageState extends State<_NgMainContent>
         initialCategory: settingsCategory,
         initialTarget: settingsTarget,
       ),
+      NgDestination.remotePc => const NgRemotePcPage(),
     };
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => page)).then((_) {
-      if (mounted && d == NgDestination.settings) setState(() {});
-    });
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            // No swipe back: drags there move the remote pointer.
+            fullscreenDialog: d == NgDestination.remotePc,
+            builder: (_) => page,
+          ),
+        )
+        .then((_) {
+          if (mounted && d == NgDestination.settings) setState(() {});
+        });
   }
 
   @override

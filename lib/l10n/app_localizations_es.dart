@@ -2250,7 +2250,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'Las notificaciones no están disponibles. Usa la aplicación KOSO Agent instalada y revisa Configuración → Sistema → Notificaciones en Windows.';
 
   @override
-  String get windows_notification_diagnostics => 'Lo que KOSO Agent envió a Windows';
+  String get windows_notification_diagnostics =>
+      'Lo que KOSO Agent envió a Windows';
 
   @override
   String get chat_activity_share => 'Compartir actividad del chat';
@@ -6812,7 +6813,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mantiene la conexión abierta en segundo plano hasta que termine la respuesta, con una notificación silenciosa';
 
   @override
-  String get ng_misc_push_shortcut_title => 'Notificaciones con KOSO Agent cerrado';
+  String get ng_misc_push_shortcut_title =>
+      'Notificaciones con KOSO Agent cerrado';
 
   @override
   String get ng_misc_push_shortcut_hint =>
@@ -12494,7 +12496,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get ng_release_notification_foreground => 'KOSO Agent estaba en pantalla';
+  String get ng_release_notification_foreground =>
+      'KOSO Agent estaba en pantalla';
 
   @override
   String get ng_release_notification_stopped => 'se detuvo el turno';
@@ -15924,7 +15927,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'Aprobaciones y solicitudes de entrada que te necesitan';
 
   @override
-  String get rel_svc_push_channel_background_name => 'KOSO Agent en segundo plano';
+  String get rel_svc_push_channel_background_name =>
+      'KOSO Agent en segundo plano';
 
   @override
   String get rel_svc_push_channel_background_description =>
@@ -23202,7 +23206,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ng_sidebar_shortcuts_subtitle =>
-      'Elige los cuatro accesos directos que aparecen sobre Más y Configuración. También puedes mantener pulsado un acceso directo en la barra lateral.';
+      'Elige los accesos directos que aparecen sobre Más y Configuración. También puedes mantener pulsado un acceso directo en la barra lateral.';
 
   @override
   String get ng_sidebar_shortcuts_change => 'Cambiar acceso directo';
@@ -23772,4 +23776,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ng_custom_model_use => 'Usar modelo';
+
+  @override
+  String get ng_remote_pc => 'PC';
+
+  @override
+  String get ng_remote_pc_no_plugin =>
+      'Este servidor de Hermes necesita el plugin koso_remote_pc. Cópialo en la carpeta de plugins del servidor y actívalo.';
+
+  @override
+  String get ng_remote_pc_no_rustdesk =>
+      'RustDesk no está instalado en este equipo o aún no tiene ID. Instálalo y ábrelo allí e inténtalo de nuevo.';
 }

@@ -1,0 +1,5 @@
+name: koso_remote_pc
+version: 1.0.0
+description: "Tells the KOSO Agent app this computer's RustDesk ID, so its PC tile can open the screen. One read-only dashboard route (/api/plugins/koso_remote_pc/status) behind the dashboard's own sign-in; never reads the RustDesk password; adds no tools."
+author: KO.SO
+provides_hooks: []

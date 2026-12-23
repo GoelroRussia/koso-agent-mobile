@@ -5,18 +5,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   const d = ngDefaultSidebarShortcuts;
 
-  test('defaults: Scheduled, Insights, Capabilities, Discover', () {
+  test('defaults: Scheduled, Insights, Capabilities, Discover, Agents', () {
     expect(d, [
       NgSidebarShortcut.scheduled,
       NgSidebarShortcut.insights,
       NgSidebarShortcut.capabilities,
       NgSidebarShortcut.discover,
+      NgSidebarShortcut.agents,
     ]);
     expect(normaliseSidebarShortcuts(null), d);
     expect(normaliseSidebarShortcuts(const []), d);
   });
 
-  test('stored lists are read leniently and stay four distinct tiles', () {
+  test('stored lists are read leniently and stay distinct tiles', () {
     expect(
       normaliseSidebarShortcuts(const ['kanban', 'agents', 'memory', 'skills']),
       [
@@ -24,7 +25,9 @@ void main() {
         NgSidebarShortcut.agents,
         NgSidebarShortcut.memory,
         NgSidebarShortcut.skills,
+        NgSidebarShortcut.scheduled,
       ],
+      reason: 'four stored by an older app keep their places',
     );
     // Unknown names (a newer app's shortcut) fall back to that slot's default.
     expect(normaliseSidebarShortcuts(const ['kanban', 'future-thing']), [
@@ -32,6 +35,7 @@ void main() {
       NgSidebarShortcut.insights,
       NgSidebarShortcut.capabilities,
       NgSidebarShortcut.discover,
+      NgSidebarShortcut.agents,
     ]);
     // Repeats are dropped; the default for the slot fills in when free...
     expect(normaliseSidebarShortcuts(const ['kanban', 'kanban', 'kanban']), [
@@ -39,6 +43,7 @@ void main() {
       NgSidebarShortcut.insights,
       NgSidebarShortcut.capabilities,
       NgSidebarShortcut.discover,
+      NgSidebarShortcut.agents,
     ]);
     // ...or the first unused shortcut when the default is taken.
     final r = normaliseSidebarShortcuts(const [
@@ -47,12 +52,13 @@ void main() {
       'scheduled',
       'capabilities',
     ]);
-    expect(r.toSet().length, 4);
+    expect(r.toSet().length, 5);
     expect(r, [
       NgSidebarShortcut.insights,
       NgSidebarShortcut.scheduled,
       NgSidebarShortcut.discover,
       NgSidebarShortcut.capabilities,
+      NgSidebarShortcut.agents,
     ]);
     // Extra entries are ignored; More and Settings are not shortcuts.
     expect(
@@ -69,6 +75,7 @@ void main() {
         NgSidebarShortcut.insights,
         NgSidebarShortcut.kanban,
         NgSidebarShortcut.agents,
+        NgSidebarShortcut.memory,
       ],
     );
   });
@@ -79,12 +86,14 @@ void main() {
       NgSidebarShortcut.insights,
       NgSidebarShortcut.capabilities,
       NgSidebarShortcut.scheduled,
+      NgSidebarShortcut.agents,
     ]);
     expect(withSidebarShortcut(d, 3, NgSidebarShortcut.kanban), [
       NgSidebarShortcut.scheduled,
       NgSidebarShortcut.insights,
       NgSidebarShortcut.capabilities,
       NgSidebarShortcut.kanban,
+      NgSidebarShortcut.agents,
     ]);
     expect(withSidebarShortcut(d, 1, NgSidebarShortcut.insights), d);
     expect(withSidebarShortcut(d, 9, NgSidebarShortcut.kanban), d);
@@ -104,6 +113,7 @@ void main() {
         'insights',
         'kanban',
         'discover',
+        'agents',
       ]);
       nextGenSidebarShortcuts.value = d;
       loadSidebarShortcuts(prefs);
