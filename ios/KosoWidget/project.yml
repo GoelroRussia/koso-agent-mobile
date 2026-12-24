@@ -1,0 +1,32 @@
+name: KosoWidget
+options:
+  deploymentTarget:
+    iOS: "16.4"
+targets:
+  KosoWidget:
+    type: app-extension
+    platform: iOS
+    sources: [KosoWidget]
+    info:
+      path: KosoWidget/Info.plist
+      properties:
+        CFBundleDisplayName: KOSO AGENT
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: vn.koso.agent.widget
+        PRODUCT_NAME: KosoWidget
+        MARKETING_VERSION: "5.5.7"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        ARCHS: arm64
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework

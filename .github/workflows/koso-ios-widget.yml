@@ -1,0 +1,32 @@
+name: koso-ios-widget
+# Builds only the WidgetKit extension (unsigned); assemble_widget.py adds it to an existing KOSO AGENT IPA.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/widget*']
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build KosoWidget.appex
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          cd ios/KosoWidget
+          xcodegen generate
+          xcodebuild -project KosoWidget.xcodeproj -target KosoWidget -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SYMROOT=$PWD/build 2>&1 | tee build.log | tail -40
+          ls -R build/Release-iphoneos | head -30
+          cd build/Release-iphoneos && ditto -c -k --keepParent KosoWidget.appex ../../widget.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koso-widget-${{ matrix.os }}
+          path: |
+            ios/KosoWidget/widget.zip
+            ios/KosoWidget/build.log
