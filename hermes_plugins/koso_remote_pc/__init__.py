@@ -1,4 +1,4 @@
-"""koso_remote_pc: gives the KOSO Agent app this computer's RustDesk ID.
+"""koso_remote_pc: the PC page of the KOSO Agent app (this computer's screen and its Revit).
 
 The work is the dashboard router in ``dashboard/plugin_api.py``; no tools and no hooks.
 """

@@ -1,9 +1,9 @@
 {
   "name": "koso_remote_pc",
   "label": "KOSO remote PC",
-  "description": "Tells the KOSO Agent app this computer's RustDesk ID and gives it the mouse controls.",
+  "description": "The PC page of the KOSO Agent app: this computer's screen, its mouse controls and its Revit.",
   "icon": "Monitor",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tab": { "path": "/koso-remote-pc", "hidden": true },
   "entry": "dist/index.js",
   "api": "plugin_api.py"
