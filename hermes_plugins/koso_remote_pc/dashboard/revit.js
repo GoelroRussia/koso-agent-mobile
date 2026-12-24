@@ -50,8 +50,8 @@
     return node;
   };
   doc.head.append(el('style', '', `
-  #bar #talk,#fix{background:#1c84ff;color:#fff;border-radius:20px;padding:0 18px}
-  #bar #talk.on,#fix.on{background:#cf2d56}
+  #bar #talk,#replay #fix{background:#1c84ff;color:#fff;border-radius:20px;padding:0 18px}
+  #bar #talk.on,#replay #fix.on{background:#cf2d56}
   #above{position:absolute;z-index:6;display:none;max-width:min(680px,calc(100vw - 24px));transform:translateX(-50%);padding:9px 8px 9px 16px;
     border:2px solid #1c84ff;border-radius:22px;box-sizing:border-box;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.3)}
   #above.on{display:flex;align-items:center;gap:10px}
