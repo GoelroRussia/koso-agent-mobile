@@ -16,6 +16,12 @@ import '../../core/services/android_voice_composer_adapter.dart';
 import '../../core/services/voice_composer_adapter.dart';
 import 'chat_controller.dart';
 
+/// Added when the PC cannot give its own rules: the question before a change
+/// must never depend on that answer.
+const _ownRules =
+    '[Nói từ iPad, có thể nghe nhầm. Trước khi SỬA model Revit phải gọi tool '
+    'clarify, nêu rõ sửa gì, lựa chọn "Duyệt" và "Không"; được Duyệt mới sửa.]';
+
 /// What he said, with what he was pointing at.
 @immutable
 class RemotePcWords {
@@ -25,6 +31,7 @@ class RemotePcWords {
     this.context = '',
     this.revit,
     this.step,
+    this.question,
   });
 
   final String spoken;
@@ -41,32 +48,50 @@ class RemotePcWords {
   /// The replayed step it is about.
   final int? step;
 
-  RemotePcWords said(String words) => RemotePcWords(
+  /// What the agent was waiting on when he began to speak. Only that can be
+  /// answered by his words; he has not heard of anything later.
+  final Object? question;
+
+  RemotePcWords said(String words, {Object? question}) => RemotePcWords(
     words,
     about: about,
     context: context,
     revit: revit,
     step: step,
+    question: question,
   );
 
   String get shown => about.isEmpty ? spoken : '$about\n$spoken';
   String get sent => context.isEmpty ? shown : '$shown\n\n$context';
 }
 
-/// Gives his words to [chat]: they answer the one question the agent waits
-/// on, guide a running turn, or start one. [bind] ties a stored chat to the
-/// Revit he pointed at. Throws when they did not arrive.
+/// The same question, also when a reconnect brought it again.
+bool _sameQuestion(Object? heard, NgInputRequest now) =>
+    identical(heard, now) ||
+    heard is NgInputRequest &&
+        heard.request.id == now.request.id &&
+        heard.questions.length == 1 &&
+        heard.questions.single.question == now.questions.single.question;
+
+/// Gives his words to [chat]: they answer the one question he was asked, guide
+/// a running turn, or start one. [bind] ties a stored chat to the Revit he
+/// pointed at. Throws when they did not arrive.
 Future<void> remotePcDeliver(
   NgChatController chat,
   RemotePcWords words, {
-  required Future<void> Function(String session, Map<String, dynamic> revit)
+  required Future<void> Function(
+    String session,
+    Map<String, dynamic> revit, {
+    required bool running,
+  })
   bind,
 }) async {
   final waiting = chat.request;
   if (words.step == null &&
       waiting != null &&
       waiting.kind == NgRequestKind.clarify &&
-      waiting.questions.length == 1) {
+      waiting.questions.length == 1 &&
+      _sameQuestion(words.question, waiting)) {
     final arrived = chat.answerClarify([
       [words.spoken],
     ]);
@@ -75,8 +100,27 @@ Future<void> remotePcDeliver(
   }
   final revit = words.revit;
   final known = chat.storedId;
-  if (revit != null && known != null) await bind(known, revit);
-  if (chat.running) return chat.steer(words.sent);
+  if (revit != null && known != null) {
+    // A running turn keeps the Revit it works in (the plugin sees to that), or
+    // the rest of its commands would move too. The words name this one.
+    await bind(known, revit, running: chat.running);
+  }
+  if (chat.running) {
+    if (chat.runtimeId == null) {
+      // Its session is still being made: guidance would be dropped.
+      if (!chat.draftOwnerCurrent) throw StateError('');
+      return chat.enqueue(words.sent);
+    }
+    await chat.steer(words.sent);
+    final sent = words.sent.trim();
+    final failure = chat.items
+        .whereType<NgUserItem>()
+        .where((item) => item.text == sent)
+        .lastOrNull
+        ?.failure;
+    if (failure != null) throw StateError(failure);
+    return;
+  }
   if (!await chat.send(words.sent, display: words.shown)) {
     throw StateError(chat.error ?? '');
   }
@@ -84,8 +128,25 @@ Future<void> remotePcDeliver(
   // after its first answer, so this is in time.
   final stored = chat.storedId;
   if (revit != null && known == null && stored != null) {
-    await bind(stored, revit);
+    await bind(stored, revit, running: false);
   }
+}
+
+/// One press of the talk button.
+class _Hold {
+  _Hold(this.number, this.about, this.question);
+
+  /// The page's number for it, named in every answer about it.
+  final int number;
+  final Future<RemotePcWords> about;
+
+  /// What the agent was waiting on at that moment.
+  final Object? question;
+  String heard = '';
+
+  /// It has the microphone.
+  bool live = false;
+  bool over = false;
 }
 
 class NgRemotePcAssist {
@@ -95,6 +156,8 @@ class NgRemotePcAssist {
     required this.toPage,
     required this.onPanel,
     required this.onOpenChat,
+    this.question,
+    this.touched,
     this.microphone,
     VoiceComposerAdapter Function()? voice,
     this.localeId = 'vi_VN',
@@ -103,11 +166,19 @@ class NgRemotePcAssist {
   /// GETs one of the plugin's routes.
   final Future<({int status, Object? body})> Function(String path) read;
 
-  /// Gives the words to the chat; throws when they did not arrive.
+  /// Gives the words to the chat; throws when they did not arrive. Also called
+  /// after [dispose], for words he let go before he left.
   final Future<void> Function(RemotePcWords words) say;
   final void Function(Map<String, Object?> message) toPage;
   final VoidCallback onPanel;
   final void Function(String session, String profile) onOpenChat;
+
+  /// What the agent waits on now.
+  final Object? Function()? question;
+
+  /// Whether a finger is, or just was, on the page. The page alone cannot open
+  /// the microphone.
+  final bool Function()? touched;
 
   /// Takes the microphone from whatever else listens in the app (the wake
   /// word), and gives it back.
@@ -121,18 +192,27 @@ class NgRemotePcAssist {
   final String key = const Uuid().v4();
 
   bool _closed = false;
-
-  /// The press that counts; anything later belongs to another one.
-  int _press = 0;
   bool _asked = false;
-  String _heard = '';
-  Future<RemotePcWords>? _about;
+  _Hold? _hold;
+  Timer? _lift;
+
+  /// The microphone serves one press at a time: the next one waits here for
+  /// the last words of the one before.
+  Future<void> _free = Future.value();
+
+  /// So do the sentences, or a later one could arrive first.
+  Future<void> _sent = Future.value();
 
   void dispose() {
     _closed = true;
-    _press++;
-    _voice?.dispose();
-    _giveBack();
+    _lift?.cancel();
+    unawaited(_finish(false));
+    unawaited(
+      _free.whenComplete(() {
+        _voice?.dispose();
+        _giveBack();
+      }),
+    );
   }
 
   bool _taken = false;
@@ -156,12 +236,15 @@ class NgRemotePcAssist {
         final id = m['id'], path = m['path'];
         if (id is int && path is String) unawaited(_answer(id, path));
       case 'talk':
-        final step = m['step'];
-        unawaited(
-          m['on'] == true
-              ? _listen(step is int ? step : null, m['selection'] == true)
-              : _finish(m['send'] == true),
-        );
+        final number = m['n'], step = m['step'];
+        if (number is! int) return;
+        if (m['on'] == true) {
+          unawaited(
+            _listen(number, step is int ? step : null, m['selection'] == true),
+          );
+        } else if (_hold?.number == number) {
+          unawaited(_finish(m['send'] == true));
+        }
       case 'panel':
         onPanel();
       case 'open':
@@ -176,8 +259,14 @@ class NgRemotePcAssist {
     if (!_closed) toPage(message);
   }
 
-  void _talk(String state, [String text = '']) =>
-      tell({'event': 'talk', 'state': state, 'text': text});
+  void _talk(int number, String state, [String text = '', String why = '']) =>
+      tell({
+        'event': 'talk',
+        'n': number,
+        'state': state,
+        'text': text,
+        if (why.isNotEmpty) 'why': why,
+      });
 
   Future<void> _answer(int id, String path) async {
     var status = 0;
@@ -196,7 +285,7 @@ class NgRemotePcAssist {
 
   Future<Map<String, dynamic>?> _ask(String path) async {
     try {
-      final got = await read(path);
+      final got = await read(path).timeout(const Duration(seconds: 8));
       final body = got.body;
       if (got.status == 200 && body is Map<String, dynamic>) return body;
     } catch (e) {
@@ -205,98 +294,142 @@ class NgRemotePcAssist {
     return null;
   }
 
-  /// Without an answer from the PC his words still go, just alone.
+  /// Without an answer from the PC his words still go, with [_ownRules].
   Future<RemotePcWords> _pointedAt(int? step, bool selection) async {
     if (step != null) {
       final brief = await _ask('steps/$step/brief');
       return RemotePcWords(
         '',
-        about: '${brief?['label'] ?? ''}',
-        context: '${brief?['text'] ?? ''}',
+        about: '${brief?['label'] ?? '#$step'}',
+        context: '${brief?['text'] ?? _ownRules}',
         step: step,
       );
     }
     final found = await _ask('selection');
-    if (found == null) return const RemotePcWords('');
+    if (found == null) return const RemotePcWords('', context: _ownRules);
     if (selection) tell({'event': 'selection', 'body': found});
     return RemotePcWords(
       '',
       about: selection && found['state'] == 'ok'
           ? '${found['label']} · ${found['detail']}'
           : '',
-      context: '${found[selection ? 'context' : 'rules'] ?? ''}',
+      context: '${found[selection ? 'context' : 'rules'] ?? _ownRules}',
       revit: found['port'] is int && found['pid'] is int ? found : null,
     );
   }
 
-  Future<void> _listen(int? step, bool selection) async {
-    final press = ++_press;
-    _heard = '';
-    _about = _pointedAt(step, selection);
+  /// The app sees a touch before the page does; the wait is for when it does
+  /// not.
+  Future<bool> _fingerDown() async {
+    final touched = this.touched;
+    if (touched == null || touched()) return true;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return touched();
+  }
+
+  Future<void> _listen(int number, int? step, bool selection) async {
+    if (_hold != null) return _talk(number, 'untouched');
+    final hold = _hold = _Hold(
+      number,
+      _pointedAt(step, selection),
+      question?.call(),
+    );
     final voice = _voice ??= _makeVoice();
     try {
+      final finger = await _fingerDown();
+      await _free;
+      if (hold.over) return;
+      if (!finger) return _drop(hold, 'untouched');
       _taken = true;
       await microphone?.call(true);
       final allowed = await voice.initialize(
         onStatus: (_) {},
-        onError: (e) => debugPrint('PC page: speech: $e'),
+        onError: (why) {
+          debugPrint('PC page: speech: $why');
+          // It has stopped by itself; what it heard so far still counts.
+          final now = _hold;
+          if (now != null && now.live) {
+            _talk(now.number, 'ended', now.heard, why);
+          }
+        },
       );
       final first = !_asked;
       _asked = true;
-      if (press != _press) {
+      if (hold.over) {
         // The question for the microphone took the finger off the button.
-        if (first && allowed) _talk('ready');
+        if (first && allowed) _talk(number, 'ready');
         return;
       }
-      if (!allowed) {
-        _about = null; // letting go has nothing left to do
-        _giveBack();
-        return _talk('denied');
-      }
-      _talk('listening');
+      if (!allowed) return _drop(hold, 'denied');
+      hold.live = true;
       await voice.listen(
         localeId: localeId,
         onResult: ({required transcript, required isFinal}) {
-          if (press != _press) return;
-          _heard = transcript;
-          _talk('listening', transcript);
+          if (transcript.trim().isNotEmpty) hold.heard = transcript;
+          // A long silence or a minute ends it under his finger: say so.
+          if (!hold.over) {
+            _talk(number, isFinal ? 'ended' : 'listening', hold.heard);
+          }
         },
       );
+      // Only now does it hear him.
+      if (!hold.over && hold.heard.isEmpty) _talk(number, 'listening');
     } catch (e) {
-      if (press != _press) return;
-      _about = null;
-      _giveBack();
-      _talk('error', _reason(e));
+      if (!hold.over) _drop(hold, 'error', _reason(e));
     }
+  }
+
+  void _drop(_Hold hold, String why, [String text = '']) {
+    hold.over = true;
+    _hold = null;
+    _giveBack();
+    _talk(hold.number, why, text);
   }
 
   static String _reason(Object e) => e is StateError ? e.message : '$e';
 
   Future<void> _finish(bool send) async {
-    final press = _press;
+    final hold = _hold;
     final voice = _voice;
-    final about = _about;
-    if (voice == null || about == null) return;
-    try {
-      if (!send) {
-        _press++;
-        await voice.cancel();
-        if (_press == press + 1) _giveBack();
-        return _talk('idle');
-      }
-      await voice.stop(); // waits for the last words
-      if (press != _press) return;
-      _press++;
-      _giveBack();
-      final spoken = _heard.trim();
-      if (spoken.isEmpty) return _talk('empty');
-      _talk('sending', spoken);
-      final at = await about;
-      if (_closed) return;
-      await say(at.said(spoken));
-      _talk('sent', spoken);
-    } catch (e) {
-      _talk('error', _reason(e));
+    if (hold == null || voice == null) return;
+    hold.over = true;
+    _hold = null;
+    if (hold.live) {
+      // A stop waits for the last words. If it fails, what was heard remains.
+      _free = (send ? voice.stop() : voice.cancel()).then<void>(
+        (_) {},
+        onError: (Object e) => debugPrint('PC page: microphone: $e'),
+      );
     }
+    await _free;
+    if (_hold == null) _giveBack();
+    if (!send) return _talk(hold.number, 'idle');
+    final spoken = hold.heard.trim();
+    if (spoken.isEmpty) return _talk(hold.number, 'empty');
+    _talk(hold.number, 'sending', spoken);
+    final before = _sent;
+    final done = Completer<void>();
+    _sent = done.future;
+    try {
+      final at = await hold.about;
+      await before;
+      await say(at.said(spoken, question: hold.question));
+      _talk(hold.number, 'sent', spoken);
+    } catch (e) {
+      _talk(hold.number, 'error', _reason(e));
+    } finally {
+      done.complete();
+    }
+  }
+
+  /// Every finger left the screen. The page says so as well; should it not,
+  /// the microphone closes anyway.
+  void lifted() {
+    final hold = _hold;
+    if (hold == null) return;
+    _lift?.cancel();
+    _lift = Timer(const Duration(seconds: 2), () {
+      if (identical(_hold, hold)) unawaited(_finish(false));
+    });
   }
 }

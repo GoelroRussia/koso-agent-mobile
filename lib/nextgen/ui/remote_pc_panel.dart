@@ -74,7 +74,13 @@ class NgRemotePcPanel extends StatelessWidget {
                 ),
               ),
             ),
-            if (request != null) _RequestCard(chat, request, onOpenChat),
+            if (request != null)
+              _RequestCard(
+                chat,
+                request,
+                onOpenChat,
+                key: ObjectKey(request),
+              ),
           ],
         ),
       );
@@ -169,7 +175,7 @@ class NgRemotePcPanel extends StatelessWidget {
 /// What the agent waits on. An approval and a question with choices are
 /// answered here; anything to type is answered in the whole chat.
 class _RequestCard extends StatefulWidget {
-  const _RequestCard(this.chat, this.request, this.onOpenChat);
+  const _RequestCard(this.chat, this.request, this.onOpenChat, {super.key});
   final NgChatController chat;
   final NgInputRequest request;
   final VoidCallback onOpenChat;
@@ -181,25 +187,29 @@ class _RequestCard extends StatefulWidget {
 class _RequestCardState extends State<_RequestCard> {
   NgInputRequest get _request => widget.request;
 
+  /// A card takes no answer in its first moment: a tap meant for the one
+  /// before it would allow something he has not read.
+  bool _ready = false;
+  late final Timer _wait;
+
   @override
   void initState() {
     super.initState();
-    _seen();
-  }
-
-  @override
-  void didUpdateWidget(_RequestCard old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.request, widget.request)) _seen();
-  }
-
-  void _seen() {
+    _wait = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _ready = true);
+    });
     if (_request.kind != NgRequestKind.approval) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(widget.chat.acknowledgeApprovalVisible(_request));
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
   }
 
   /// The label of each answer, and giving it.
@@ -296,11 +306,11 @@ class _RequestCardState extends State<_RequestCard> {
               padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
               child: i == 0
                   ? FilledButton(
-                      onPressed: give,
+                      onPressed: _ready ? give : null,
                       child: Text(label, textAlign: TextAlign.center),
                     )
                   : OutlinedButton(
-                      onPressed: give,
+                      onPressed: _ready ? give : null,
                       child: Text(label, textAlign: TextAlign.center),
                     ),
             ),

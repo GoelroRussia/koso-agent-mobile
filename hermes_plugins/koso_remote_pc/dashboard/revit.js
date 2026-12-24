@@ -162,8 +162,14 @@
 
   // ---- hold to talk
 
+  // Every press has a number and the app's answers name it: the words of one may still be on their way while he says
+  // the next. (Apps before 5.5.7-PC5 send no number.)
   const HINT = 'Thả tay để gửi · kéo lên để huỷ';
-  let held = null; // {node, from, away}
+  let held = null; // {n, node, from, away, on, ended, why}
+  let presses = 0;
+  const onWay = new Map(); // press -> its words, until they arrived
+  let missed = null; // [words, why] of an earlier press, which failed while he spoke
+  let lostUntil = 0;
   let hush = 0;
   function say(words, hint = '', forMs = 0) {
     clearTimeout(hush);
@@ -179,32 +185,53 @@
     paintAbove();
   }
   let heard = '';
-  const hint = () => (held?.away ? 'Thả tay để huỷ' : HINT);
-  function onTalk({ state, text: words = '' }) {
-    if (state === 'listening') {
-      heard = words;
-      if (held) say(heard || 'Đang nghe…', hint());
+  const lead = () => heard || (held?.ended ? 'Chưa nghe được gì' : held?.on ? 'Đang nghe…' : 'Đang bật micro…');
+  const hint = () => (held?.away ? 'Thả tay để huỷ' : !held?.ended ? HINT
+    : `Micro đã ngừng nghe${held.why ? ` (${held.why})` : ''} · thả tay ${heard ? 'để gửi' : 'rồi giữ lại'}`);
+  function lose(words, why) {
+    missed = null;
+    lostUntil = Date.now() + 6000;
+    say(words ? `Chưa gửi được: "${words}"` : 'Chưa gửi được', why || 'Giữ nút rồi nói lại', 6000);
+  }
+  function onTalk({ n, state, text: words = '', why = '' }) {
+    const mine = held && (n === undefined || n === held.n);
+    if (state === 'listening' || state === 'ended') {
+      if (!mine) return;
+      heard = words || heard;
+      Object.assign(held, { on: true, ended: state === 'ended', why });
+      return void say(lead(), hint());
+    }
+    if (state === 'sending') onWay.set(n, words);
+    const said = onWay.get(n);
+    if (state === 'sent' || state === 'error') onWay.delete(n);
+    if (held && !mine) {
+      if (state === 'error') missed = [said, words];
       return;
     }
-    if ((state === 'denied' || state === 'error') && held) {
-      held.node.classList.remove('on'); // letting go must not write over the reason
+    if (mine && (n !== undefined || state === 'denied' || state === 'error')) {
+      // The app ended this press; letting go must not write over the reason.
+      held.node.classList.remove('on');
+      tell({ do: 'talk', n: held.n, on: false, send: false });
       held = null;
     }
-    if (state === 'sending') say(words, 'Đang gửi…');
-    else if (state === 'sent') say(words, 'Đã gửi cho agent', 1800);
+    if (state === 'error') lose(said, words);
+    else if (missed) lose(...missed);
+    else if (state === 'denied') say('Chưa có quyền micro', 'Vào Cài đặt > KOSO AGENT, bật Micro và Nhận dạng giọng nói', 7000);
     else if (state === 'empty') say('Không nghe rõ', 'Giữ nút rồi nói lại', 2500);
     else if (state === 'ready') say('Micro đã sẵn sàng', 'Giữ nút để nói', 2500);
-    else if (state === 'denied') say('Chưa có quyền micro', 'Vào Cài đặt > KOSO AGENT, bật Micro và Nhận dạng giọng nói', 7000);
-    else if (state === 'error') say('Chưa gửi được', words, 6000);
+    else if (state === 'untouched') say('Micro chưa bật', 'Giữ lại nút để nói', 2500);
+    else if (Date.now() < lostUntil) return; // time to read what did not arrive
+    else if (state === 'sending') say(words, 'Đang gửi…');
+    else if (state === 'sent') say(words, 'Đã gửi cho agent', 1800);
     else if (!held) quiet();
   }
   function letGo(send) {
     if (!held) return;
-    const { node, away } = held;
+    const { n, node, away } = held;
     held = null;
     node.classList.remove('on');
     const go = send && !away;
-    tell({ do: 'talk', on: false, send: go });
+    tell({ do: 'talk', n, on: false, send: go });
     go ? say(heard || 'Đang nghe nốt…', 'Đang gửi…', 15000) : quiet();
   }
   function holdToTalk(node, about) {
@@ -213,17 +240,18 @@
       if (held) return;
       node.setPointerCapture(e.pointerId);
       node.classList.add('on');
-      held = { node, from: e.clientY, away: false };
+      held = { n: ++presses, node, from: e.clientY, away: false };
       heard = '';
-      say('Đang bật micro…', HINT);
-      tell({ do: 'talk', on: true, ...about() });
+      lostUntil = 0;
+      say(lead(), HINT);
+      tell({ do: 'talk', n: held.n, on: true, ...about() });
     });
     node.addEventListener('pointermove', (e) => {
       if (held?.node !== node) return;
       const away = held.from - e.clientY > 60;
       if (away === held.away) return;
       held.away = away;
-      say(heard || 'Đang nghe…', hint());
+      say(lead(), hint());
     });
     node.addEventListener('pointerup', () => letGo(true));
     for (const name of ['pointercancel', 'lostpointercapture']) node.addEventListener(name, () => letGo(false));

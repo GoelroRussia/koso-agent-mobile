@@ -290,14 +290,32 @@ class RoutesTest(unittest.TestCase):
         self.addCleanup(sys.modules.pop, "koso_remote_pc_revit_mcp", None)
         body = {"session": "s1", "port": 8081, "pid": 7, "title": "Tower", "year": "2025"}
         with mock.patch.object(self.api, "_root", lambda: self.root), mock.patch.object(self.api.screen, "ask", side_effect=AssertionError):
-            for _ in range(2):
-                self.assertEqual(self.client.post("/bind", json=body).json(), {"api": 1, "bound": True})
+            self.assertEqual(self.client.post("/bind", json={**body, "running": True}).json(), {"api": 1, "bound": True})
             saved = sys.modules["koso_remote_pc_revit_mcp"].saved
-            self.assertEqual(saved, {"root-of-s1": {"port": 8081, "pid": 7, "path": None, "title": "Tower", "year": "2025", "set_by": "user", "n": 1}})
+            entry = {"port": 8081, "pid": 7, "path": None, "title": "Tower", "year": "2025", "set_by": "user"}
+            self.assertEqual(saved, {"root-of-s1": {**entry, "n": 1}})
+            # Another file on top in the same Revit: the path of the first one must go.
+            saved["root-of-s1"]["path"] = "C:/Tower.rvt"
+            self.client.post("/bind", json={**body, "title": "Annex"})
+            self.assertEqual(saved, {"root-of-s1": {**entry, "title": "Annex", "n": 2}})
+            # A running turn stays in the Revit it works in.
+            self.client.post("/bind", json={**body, "port": 8080, "pid": 9, "running": True})
+            self.assertEqual(saved["root-of-s1"]["port"], 8081)
             for wrong in ({"port": 80}, {"pid": 0}, {"session": "../x"}, {"session": ""}):
                 self.assertEqual(self.client.post("/bind", json={**body, **wrong}).status_code, 422, wrong)
         with mock.patch.object(self.api, "_root", lambda: self.root / "none"):
             self.assertFalse(self.client.post("/bind", json=body).json()["bound"])
+
+    def test_a_client_that_failed_to_load_is_tried_again(self):
+        tools = self.root / "koso" / "tools"
+        tools.mkdir(parents=True)
+        file = tools / "revit_mcp.py"
+        file.write_text("raise OSError('half written')\n", encoding="utf-8")
+        self.addCleanup(sys.modules.pop, "koso_remote_pc_revit_mcp", None)
+        with self.assertRaises(OSError):
+            pick.bind(self.root, "s1", 8081, 7)
+        file.write_text("def chat_root_id(s, h): return s\ndef load_bindings(r): return {}\ndef save_binding(r, k, e): pass\n# whole\n", encoding="utf-8")
+        self.assertTrue(pick.bind(self.root, "s1", 8081, 7))
 
 
 if __name__ == "__main__":

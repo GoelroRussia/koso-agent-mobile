@@ -18,7 +18,11 @@ def _load(key: str, path: Path):
         spec = importlib.util.spec_from_file_location(key, path)
         module = importlib.util.module_from_spec(spec)
         sys.modules[key] = module
-        spec.loader.exec_module(module)
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            del sys.modules[key]  # the next call tries again
+            raise
     return sys.modules[key]
 
 
@@ -44,18 +48,18 @@ RULES = (
 _one = threading.Lock()
 
 
-def bind(root: Path, session: str, port: int, pid: int, title: str = "", year: str = "") -> bool:
+def bind(root: Path, session: str, port: int, pid: int, title: str = "", year: str = "", running: bool = False) -> bool:
     """The chat works in this Revit from now on: the choice the desktop app's "Revit" box makes.
 
     The file's path stays open (None): koso's client fills it in with its next command. Reading it here would need
-    `send_code_to_revit`."""
+    `send_code_to_revit`. It is saved again for the same Revit too, where another file may be on top by now.
+    A turn that is running keeps the Revit it works in, or the rest of its commands would land in this one."""
     source = Path(root) / "koso" / "tools" / "revit_mcp.py"
     if not source.is_file():
         return False
     client = _load("koso_remote_pc_revit_mcp", source)
     chat = client.chat_root_id(session, Path(root))
-    now = client.load_bindings(Path(root)).get(chat) or {}
-    if (now.get("port"), now.get("pid")) != (port, pid):
+    if not (running and client.load_bindings(Path(root)).get(chat)):
         client.save_binding(Path(root), chat, {"port": port, "pid": pid, "path": None, "title": title, "year": year, "set_by": "user"})
     return True
 

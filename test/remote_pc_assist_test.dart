@@ -1,5 +1,6 @@
 // Talking to the agent from the PC page: what the web page may ask, what is
 // said to the chat, and the panel that answers.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -35,8 +36,43 @@ const _picked = {
   'where': 'Tower',
 };
 
+/// Its last words come when the test gives them.
+class _SlowVoice extends FakeVoiceComposerAdapter {
+  final stops = <Completer<String>>[];
+
+  @override
+  Future<void> stop() async {
+    stopCount += 1;
+    final words = Completer<String>();
+    stops.add(words);
+    emitFinal(await words.future);
+  }
+}
+
+/// iOS asks him first whether the app may listen.
+class _AskingVoice extends FakeVoiceComposerAdapter {
+  _AskingVoice() : super(finalTranscriptOnStop: 'x');
+  final answered = Completer<void>();
+
+  @override
+  Future<bool> initialize({
+    required void Function(String) onStatus,
+    required void Function(String) onError,
+  }) async {
+    await answered.future;
+    return super.initialize(onStatus: onStatus, onError: onError);
+  }
+}
+
 class _Page {
-  _Page({this.voice, Map<String, Object?>? answers, this.refuse = false}) {
+  _Page({
+    this.voice,
+    Map<String, Object?>? answers,
+    this.refuse = false,
+    bool Function()? touched,
+    Object? Function()? question,
+    Future<void>? firstTakes,
+  }) {
     assist = NgRemotePcAssist(
       read: (path) async {
         asked.add(path);
@@ -45,12 +81,15 @@ class _Page {
         return (status: 200, body: body);
       },
       say: (words) async {
+        if (tries++ == 0) await firstTakes;
         if (refuse) throw StateError('refused');
         said.add(words);
       },
       toPage: told.add,
       onPanel: () => panels++,
       onOpenChat: (session, profile) => opened.add('$session@$profile'),
+      question: question,
+      touched: touched,
       microphone: (taken) async => told.add({'microphone': taken}),
       voice: () => voice!,
     );
@@ -61,23 +100,35 @@ class _Page {
   final asked = <String>[], opened = <String>[];
   final said = <RemotePcWords>[];
   final told = <Map<String, Object?>>[];
-  int panels = 0;
+  int panels = 0, tries = 0, number = 0;
 
   void send(Map<String, Object?> message) =>
       assist.onMessage(jsonEncode({'key': assist.key, ...message}));
   Future<void> press([Map<String, Object?> more = const {}]) async {
-    send({'do': 'talk', 'on': true, 'selection': true, ...more});
+    send({
+      'do': 'talk',
+      'n': ++number,
+      'on': true,
+      'selection': true,
+      ...more,
+    });
     await pumpEventQueue();
   }
 
   Future<void> letGo({bool send = true}) async {
-    this.send({'do': 'talk', 'on': false, 'send': send});
+    this.send({'do': 'talk', 'n': number, 'on': false, 'send': send});
     await pumpEventQueue();
   }
 
   List<Object?> get states => [
     for (final m in told)
       if (m['event'] == 'talk') m['state'],
+  ];
+
+  /// Taken and given back, in order.
+  List<Object?> get microphone => [
+    for (final m in told)
+      if (m.containsKey('microphone')) m['microphone'],
   ];
 }
 
@@ -104,12 +155,20 @@ class _Chat extends NgChatController {
   String? known;
   bool busy;
   final bool accepts;
+
+  /// The running turn's session, and why it refuses guidance.
+  String? live = 'live';
+  String? refusal;
   final done = <String>[];
 
   @override
   bool get running => busy;
   @override
   String? get storedId => known;
+  @override
+  String? get runtimeId => live;
+  @override
+  bool get draftOwnerCurrent => true;
   @override
   Future<bool> send(
     String text, {
@@ -128,7 +187,20 @@ class _Chat extends NgChatController {
   }
 
   @override
-  Future<void> steer(String text) async => done.add('steer|$text');
+  Future<void> steer(String text) async {
+    done.add('steer|$text');
+    items.add(
+      NgUserItem('u${items.length}', text.trim(), steered: true)
+        ..failure = refusal,
+    );
+  }
+
+  @override
+  void enqueue(
+    String text, {
+    List<AttachmentDraft> attachments = const [],
+    String? composerImageText,
+  }) => done.add('queue|$text');
   @override
   Future<void> stop({bool parkLocalQueue = true}) async => done.add('stop');
   @override
@@ -154,16 +226,125 @@ class _Chat extends NgChatController {
   void changed() => notifyListeners();
 }
 
-NgInputRequest _ask(String method, Map<String, dynamic> params) =>
-    NgInputRequest.parse(
-      NgServerRequest(
-        GatewayServerRequest.forTesting(
-          id: 'r1',
-          method: method,
-          params: params,
+NgInputRequest _ask(
+  String method,
+  Map<String, dynamic> params, {
+  String id = 'r1',
+}) => NgInputRequest.parse(
+  NgServerRequest(
+    GatewayServerRequest.forTesting(id: id, method: method, params: params),
+  ),
+)!;
+
+NgInputRequest _mayI([String id = 'r1']) => _ask('clarify', {
+  'question': 'Đổi 8 cột?',
+  'choices': ['Duyệt', 'Không'],
+}, id: id);
+
+/// Stands for the web view, which must never start again.
+class _Screen extends StatefulWidget {
+  const _Screen();
+  static int born = 0;
+
+  @override
+  State<_Screen> createState() => _ScreenState();
+}
+
+class _ScreenState extends State<_Screen> {
+  @override
+  void initState() {
+    super.initState();
+    _Screen.born++;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox.expand(child: Text('screen'));
+}
+
+/// The PC page, opened from a page of the app.
+class _Opened {
+  _Opened(this.tester);
+  final WidgetTester tester;
+  final posts = <Object?>[];
+  final stored = <String>[];
+  late final _Gateway gateway;
+  late final _Chat chat;
+  late NgRemotePcAssist assist;
+
+  void send(Map<String, Object?> m) =>
+      assist.onMessage(jsonEncode({'key': assist.key, ...m}));
+
+  Finder get panel => find.byType(NgRemotePcPanel);
+
+  Future<void> end() async {
+    await tester.pumpWidget(const SizedBox());
+    chat.dispose();
+    gateway.dispose();
+    await tester.pump(const Duration(seconds: 30));
+  }
+}
+
+Future<_Opened> _openPage(
+  WidgetTester tester, {
+  required FakeVoiceComposerAdapter voice,
+  bool fromChat = false,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final page = _Opened(tester);
+  final conn = _conn();
+  page.gateway = _Gateway(
+    conn,
+    dashboard: DashboardClient.fromConnection(
+      conn,
+      httpClient: MockClient((request) async {
+        if (request.method == 'POST') page.posts.add(jsonDecode(request.body));
+        return http.Response.bytes(utf8.encode(jsonEncode(_picked)), 200);
+      }),
+    ),
+  );
+  page.chat = _Chat(page.gateway, known: fromChat ? 's1' : null);
+  Widget scoped(Widget child) => NgScope(
+    connManager: ConnectionManager(prefs),
+    gateway: page.gateway,
+    connections: [conn],
+    switchTo: (_) async {},
+    addGateway: () async {},
+    signOut: (_) async {},
+    reload: () async {},
+    signInAgain: () async {},
+    child: child,
+  );
+  await tester.pumpWidget(
+    _app(
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => scoped(
+                NgRemotePcPage(
+                  chat: fromChat ? page.chat : null,
+                  newChat: () => page.chat,
+                  openChat: page.stored.add,
+                  debugStatus: () async =>
+                      const RemotePcStatus(pluginInstalled: true, id: '123456789'),
+                  debugView: (_) => const _Screen(),
+                  debugVoice: () => voice,
+                  debugAssist: (a) => page.assist = a,
+                ),
+              ),
+            ),
+          ),
+          child: const Text('open'),
         ),
       ),
-    )!;
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+  return page;
+}
 
 Widget _app(Widget child) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -212,13 +393,24 @@ void main() {
 
   group('hold to talk', () {
     test('his words go with what is selected', () async {
-      final voice = FakeVoiceComposerAdapter(finalTranscriptOnStop: 'Đổi thành 600x600');
+      final voice = FakeVoiceComposerAdapter(
+        finalTranscriptOnStop: 'Đổi thành 600x600',
+      );
       final page = _Page(voice: voice);
       await page.press();
       voice.emitPartial('Đổi thành');
       await page.letGo();
-      expect(page.states, ['listening', 'listening', 'listening', 'sending', 'sent']);
-      expect(page.told, contains(equals({'event': 'selection', 'body': _picked})));
+      expect(page.states, ['listening', 'listening', 'sending', 'sent']);
+      expect(page.told.where((m) => m['event'] == 'talk').map((m) => m['n']), [
+        1,
+        1,
+        1,
+        1,
+      ]);
+      expect(
+        page.told,
+        contains(equals({'event': 'selection', 'body': _picked})),
+      );
       final words = page.said.single;
       expect(words.shown, 'Cột 500x500 · Id 284486\nĐổi thành 600x600');
       expect(words.sent, '${words.shown}\n\n${_picked['context']}');
@@ -227,30 +419,128 @@ void main() {
       final order = [
         for (final m in page.told) m['microphone'] ?? m['state'] ?? m['event'],
       ];
-      expect(order.first, true);
+      expect(order.indexOf(true), lessThan(order.indexOf('listening')));
       expect(order.indexOf(false), lessThan(order.indexOf('sending')));
-      expect(order.where((m) => m == false), hasLength(1));
+      expect(page.microphone, [true, false]);
     });
 
     test('the microphone is given back however it ends', () async {
-      List<Object?> held(_Page page) => [
-        for (final m in page.told)
-          if (m.containsKey('microphone')) m['microphone'],
-      ];
       final slid = _Page(voice: FakeVoiceComposerAdapter());
       await slid.press();
       await slid.letGo(send: false);
-      expect(held(slid), [true, false]);
+      expect(slid.microphone, [true, false]);
       final refused = _Page(
         voice: FakeVoiceComposerAdapter(initializationSucceeds: false),
       );
       await refused.press();
-      expect(held(refused), [true, false]);
+      expect(refused.microphone, [true, false]);
       final left = _Page(voice: FakeVoiceComposerAdapter());
       await left.press();
       left.assist.dispose();
       await pumpEventQueue();
-      expect(held(left), [true, false]);
+      expect(left.microphone, [true, false]);
+      expect((left.voice!.cancelCount, left.voice!.disposeCount), (1, 1));
+    });
+
+    test('pressing again loses neither sentence', () async {
+      final voice = _SlowVoice();
+      final page = _Page(voice: voice);
+      await page.press();
+      await page.letGo();
+      await page.press();
+      expect(voice.listenCount, 1); // the first one's last words come first
+      voice.stops[0].complete('một');
+      await pumpEventQueue();
+      expect(page.said.single.spoken, 'một');
+      expect(voice.listenCount, 2);
+      expect(page.microphone, [true, true]);
+      await page.letGo();
+      voice.stops[1].complete('hai');
+      await pumpEventQueue();
+      expect(page.said.map((w) => w.spoken), ['một', 'hai']);
+      expect(page.microphone, [true, true, false]);
+    });
+
+    test('a slip while the last words still come cuts nothing', () async {
+      final voice = _SlowVoice();
+      final page = _Page(voice: voice);
+      await page.press();
+      await page.letGo();
+      await page.press();
+      await page.letGo(send: false);
+      expect(voice.cancelCount, 0);
+      voice.stops.single.complete('một');
+      await pumpEventQueue();
+      expect(page.said.single.spoken, 'một');
+      expect(voice.listenCount, 1);
+      expect(page.microphone, [true, false]);
+    });
+
+    test('sentences arrive in the order he said them', () async {
+      final gate = Completer<void>();
+      final voice = FakeVoiceComposerAdapter(finalTranscriptOnStop: 'một');
+      final page = _Page(voice: voice, firstTakes: gate.future);
+      await page.press();
+      await page.letGo();
+      voice.finalTranscriptOnStop = 'hai';
+      await page.press();
+      await page.letGo();
+      expect(page.said, isEmpty);
+      gate.complete();
+      await pumpEventQueue();
+      expect(page.said.map((w) => w.spoken), ['một', 'hai']);
+    });
+
+    test('words he let go before he left still arrive', () async {
+      final voice = _SlowVoice();
+      final page = _Page(voice: voice);
+      await page.press();
+      await page.letGo();
+      page.assist.dispose();
+      final told = page.states.length;
+      voice.stops.single.complete('Dời dầm xuống 50');
+      await pumpEventQueue();
+      expect(page.said.single.spoken, 'Dời dầm xuống 50');
+      expect(page.states, hasLength(told)); // the page is gone
+      expect(voice.disposeCount, 1);
+      expect(page.microphone, [true, false]);
+    });
+
+    test('the page cannot open the microphone without a finger', () async {
+      final voice = FakeVoiceComposerAdapter();
+      var finger = false;
+      final page = _Page(voice: voice, touched: () => finger);
+      await page.press();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect((voice.listenCount, page.states), (0, ['untouched']));
+      finger = true;
+      await page.press();
+      expect(voice.listenCount, 1);
+    });
+
+    test('an end under his finger is told, and its words still go', () async {
+      final voice = FakeVoiceComposerAdapter();
+      final page = _Page(voice: voice);
+      await page.press();
+      voice.emitFinal('nửa câu');
+      expect(page.states.last, 'ended');
+      voice.emitFinal(''); // an empty end does not take them away
+      voice.emitError('error_network');
+      expect(page.told.last['why'], 'error_network');
+      await page.letGo();
+      expect(page.said.single.spoken, 'nửa câu');
+    });
+
+    test('they answer only what the agent had asked by then', () async {
+      Object? waiting = 'the first question';
+      final page = _Page(
+        voice: FakeVoiceComposerAdapter(finalTranscriptOnStop: 'ok'),
+        question: () => waiting,
+      );
+      await page.press();
+      waiting = 'a later one';
+      await page.letGo();
+      expect(page.said.single.question, 'the first question');
     });
 
     test('sliding away sends nothing', () async {
@@ -284,15 +574,17 @@ void main() {
       await failed.press();
       await failed.letGo();
       expect(failed.states.last, 'error');
+      expect(failed.told.last['text'], 'refused');
     });
 
     test('the question for the microphone may take the finger away', () async {
-      final voice = FakeVoiceComposerAdapter(finalTranscriptOnStop: 'x');
+      final voice = _AskingVoice();
       final page = _Page(voice: voice);
-      page.send({'do': 'talk', 'on': true, 'selection': true});
-      page.send({'do': 'talk', 'on': false, 'send': false});
+      await page.press();
+      await page.letGo(send: false);
+      voice.answered.complete();
       await pumpEventQueue();
-      expect(page.states, contains('ready'));
+      expect(page.states, ['idle', 'ready']);
       expect(voice.listenCount, 0);
       await page.press();
       await page.letGo();
@@ -323,14 +615,15 @@ void main() {
       expect(page.said.single.step, 12);
     });
 
-    test('without an answer from the PC the words still go', () async {
+    test('without an answer from the PC the words and the rule go', () async {
       final page = _Page(
         voice: FakeVoiceComposerAdapter(finalTranscriptOnStop: 'Dừng lại'),
         answers: const {},
       );
       await page.press();
       await page.letGo();
-      expect(page.said.single.sent, 'Dừng lại');
+      expect(page.said.single.shown, 'Dừng lại');
+      expect(page.said.single.sent, contains('clarify'));
     });
   });
 
@@ -348,16 +641,20 @@ void main() {
       context: 'ctx',
       revit: {'port': 8081, 'pid': 7},
     );
+    const guided = ['bind|s1|8081|running', 'steer|Cột\nĐổi\n\nctx'];
     Future<List<String>> deliver(_Chat chat, [RemotePcWords said = words]) async {
-      await remotePcDeliver(
-        chat,
-        said,
-        bind: (session, revit) async =>
-            chat.done.add('bind|$session|${revit['port']}'),
-      );
-      final done = chat.done;
-      chat.dispose();
-      return done;
+      try {
+        await remotePcDeliver(
+          chat,
+          said,
+          bind: (session, revit, {required bool running}) async => chat.done.add(
+            'bind|$session|${revit['port']}${running ? '|running' : ''}',
+          ),
+        );
+      } finally {
+        chat.dispose();
+      }
+      return chat.done;
     }
 
     test('an idle chat gets a prompt, a busy one guidance', () async {
@@ -365,10 +662,12 @@ void main() {
         'bind|s1|8081',
         'send|Cột\nĐổi|Cột\nĐổi\n\nctx',
       ]);
-      expect(await deliver(_Chat(gateway, known: 's1', busy: true)), [
-        'bind|s1|8081',
-        'steer|Cột\nĐổi\n\nctx',
-      ]);
+      expect(await deliver(_Chat(gateway, known: 's1', busy: true)), guided);
+    });
+
+    test('a turn whose session is still being made gets them next', () async {
+      final chat = _Chat(gateway, busy: true)..live = null;
+      expect(await deliver(chat), ['queue|Cột\nĐổi\n\nctx']);
     });
 
     test('a new chat is tied to the Revit once it exists', () async {
@@ -378,25 +677,49 @@ void main() {
       ]);
     });
 
-    test('his words answer the question the agent asks', () async {
-      final chat = _Chat(gateway, known: 's1', busy: true)
-        ..request = _ask('clarify', {
-          'question': 'Sửa 8 cột?',
-          'choices': ['Duyệt', 'Không'],
-        });
-      expect(await deliver(chat), ['answer|[[Đổi]]']);
+    test('his words answer the question he was asked', () async {
+      for (final heard in [_mayI(), null]) {
+        final chat = _Chat(gateway, known: 's1', busy: true)..request = _mayI();
+        // Null here: the very object; the other came again with a reconnect.
+        expect(
+          await deliver(
+            chat,
+            words.said('Đổi', question: heard ?? chat.request),
+          ),
+          ['answer|[[Đổi]]'],
+        );
+      }
+    });
+
+    test('but not one that came while he spoke', () async {
+      for (final heard in [null, _mayI('r0')]) {
+        final chat = _Chat(gateway, known: 's1', busy: true)..request = _mayI();
+        expect(await deliver(chat, words.said('Đổi', question: heard)), guided);
+      }
     });
 
     test('an approval is never answered by voice', () async {
       final chat = _Chat(gateway, known: 's1', busy: true)
         ..request = _ask('approval', {'command': 'rm x'});
-      expect(await deliver(chat), ['bind|s1|8081', 'steer|Cột\nĐổi\n\nctx']);
+      expect(
+        await deliver(chat, words.said('Đổi', question: chat.request)),
+        guided,
+      );
     });
 
-    test('a refused prompt is an error', () async {
-      final chat = _Chat(gateway, known: 's1', accepts: false);
-      await expectLater(deliver(chat), throwsStateError);
-      chat.dispose();
+    test('what did not arrive is an error', () async {
+      await expectLater(
+        deliver(_Chat(gateway, known: 's1', accepts: false)),
+        throwsStateError,
+      );
+      await expectLater(
+        deliver(
+          _Chat(gateway, known: 's1', busy: true)..refusal = 'turn changed',
+        ),
+        throwsA(
+          isA<StateError>().having((e) => e.message, 'why', 'turn changed'),
+        ),
+      );
     });
   });
 
@@ -435,6 +758,7 @@ void main() {
         ),
       ),
     );
+    const settled = Duration(milliseconds: 700);
     expect(find.text('Cột tầng 2'), findsOneWidget);
     expect(find.text('Đổi thành 600x600'), findsOneWidget);
     expect(find.textContaining('8 cột', findRichText: true), findsWidgets);
@@ -446,13 +770,14 @@ void main() {
     expect(chat.done, ['stop']);
     expect((opened, closed), (1, 1));
 
-    chat.request = _ask('clarify', {
-      'question': 'Đổi 8 cột sang 600x600?',
-      'choices': ['Duyệt', 'Không'],
-    });
+    chat.request = _mayI();
     chat.changed();
     await tester.pump();
-    expect(find.text('Đổi 8 cột sang 600x600?'), findsOneWidget);
+    expect(find.text('Đổi 8 cột?'), findsOneWidget);
+    await tester.tap(find.text('Duyệt')); // a tap meant for what was there before
+    await tester.pump();
+    expect(chat.done, ['stop']);
+    await tester.pump(settled);
     await tester.tap(find.text('Duyệt'));
     await tester.pump();
     expect(chat.done.last, 'answer|[[Duyệt]]');
@@ -466,6 +791,7 @@ void main() {
     chat.changed();
     await tester.pump();
     expect(chat.done.last, 'seen');
+    await tester.pump(settled);
     await tester.tap(find.text('Deny'));
     expect(chat.done.last, 'approve|deny|true');
 
@@ -473,6 +799,7 @@ void main() {
     chat.request = _ask('clarify', {'question': 'Tên sheet?'});
     chat.changed();
     await tester.pump();
+    await tester.pump(settled);
     await tester.tap(find.text('Answer'));
     expect(opened, 2);
 
@@ -485,90 +812,27 @@ void main() {
   testWidgets('from the button in the page to the agent and back', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final conn = _conn();
-    final posts = <Object?>[];
-    final gateway = _Gateway(
-      conn,
-      dashboard: DashboardClient.fromConnection(
-        conn,
-        httpClient: MockClient((request) async {
-          if (request.method == 'POST') posts.add(jsonDecode(request.body));
-          return http.Response.bytes(utf8.encode(jsonEncode(_picked)), 200);
-        }),
+    final page = await _openPage(
+      tester,
+      voice: FakeVoiceComposerAdapter(
+        finalTranscriptOnStop: 'Đổi thành 600x600',
       ),
     );
-    final chat = _Chat(gateway);
-    final stored = <String>[];
-    late NgRemotePcAssist assist;
-    await tester.pumpWidget(
-      _app(
-        NgScope(
-          connManager: ConnectionManager(prefs),
-          gateway: gateway,
-          connections: [conn],
-          switchTo: (_) async {},
-          addGateway: () async {},
-          signOut: (_) async {},
-          reload: () async {},
-          signInAgain: () async {},
-          child: Builder(
-            builder: (context) => TextButton(
-              onPressed: () {
-                final scope = NgScope.of(context);
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => NgScope(
-                      connManager: scope.connManager,
-                      gateway: gateway,
-                      connections: [conn],
-                      switchTo: (_) async {},
-                      addGateway: () async {},
-                      signOut: (_) async {},
-                      reload: () async {},
-                      signInAgain: () async {},
-                      child: NgRemotePcPage(
-                        newChat: () => chat,
-                        openChat: stored.add,
-                        debugStatus: () async => const RemotePcStatus(
-                          pluginInstalled: true,
-                          id: '123456789',
-                        ),
-                        debugView: (_) => const Text('screen'),
-                        debugVoice: () => FakeVoiceComposerAdapter(
-                          finalTranscriptOnStop: 'Đổi thành 600x600',
-                        ),
-                        debugAssist: (a) => assist = a,
-                      ),
-                    ),
-                  ),
-                );
-              },
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    void send(Map<String, Object?> m) =>
-        assist.onMessage(jsonEncode({'key': assist.key, ...m}));
+    final chat = page.chat;
 
-    send({'do': 'panel'}); // no chat yet: nothing to show
+    page.send({'do': 'panel'}); // no chat yet: nothing to show
     await tester.pump();
-    expect(find.byType(NgRemotePcPanel), findsNothing);
+    expect(page.panel, findsNothing);
 
     await tester.runAsync(() async {
-      send({'do': 'talk', 'on': true, 'selection': true});
+      page.send({'do': 'talk', 'n': 1, 'on': true, 'selection': true});
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      send({'do': 'talk', 'on': false, 'send': true});
+      page.send({'do': 'talk', 'n': 1, 'on': false, 'send': true});
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pump();
     expect(chat.done.single, startsWith('send|Cột 500x500 · Id 284486\n'));
-    expect(posts, [
+    expect(page.posts, [
       {
         'session': 'born',
         'port': 8081,
@@ -577,38 +841,130 @@ void main() {
         'year': '2025',
       },
     ]);
-    expect(find.byType(NgRemotePcPanel), findsOneWidget);
+    expect(page.panel, findsOneWidget);
     expect(find.text('screen'), findsOneWidget);
 
-    send({'do': 'panel'});
+    page.send({'do': 'panel'});
     await tester.pump();
-    expect(find.byType(NgRemotePcPanel), findsNothing);
+    expect(page.panel, findsNothing);
 
     // A question from the agent brings the panel back.
-    chat.request = _ask('clarify', {
-      'question': 'Đổi 8 cột?',
-      'choices': ['Duyệt', 'Không'],
-    });
+    chat.request = _mayI();
     chat.changed();
     await tester.pump();
     expect(find.text('Đổi 8 cột?'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.tap(find.text('Không'));
     await tester.pump();
     expect(chat.done.last, 'answer|[[Không]]');
 
-    // Another profile's chat stays closed; this one's opens in the app.
-    send({'do': 'open', 'session': 's7', 'profile': 'other'});
+    // Another profile's chat stays closed; this one's opens in the app, and
+    // asking twice does not close the app's own page as well.
+    page.send({'do': 'open', 'session': 's7', 'profile': 'other'});
     await tester.pumpAndSettle();
-    expect(stored, isEmpty);
+    expect(page.stored, isEmpty);
     expect(find.text('screen'), findsOneWidget);
-    send({'do': 'open', 'session': 's7', 'profile': ''});
+    page.send({'do': 'open', 'session': 's7', 'profile': ''});
+    page.send({'do': 'open', 'session': 's7', 'profile': ''});
     await tester.pumpAndSettle();
-    expect(stored, ['s7']);
+    expect(page.stored, ['s7']);
     expect(find.text('open'), findsOneWidget);
+    await page.end();
+  });
 
-    await tester.pumpWidget(const SizedBox());
-    chat.dispose();
-    gateway.dispose();
-    await tester.pump(const Duration(seconds: 30));
+  testWidgets('words he let go arrive although he closed the page', (
+    tester,
+  ) async {
+    final voice = _SlowVoice();
+    final page = await _openPage(tester, voice: voice);
+    await tester.runAsync(() async {
+      page.send({'do': 'talk', 'n': 1, 'on': true, 'selection': true});
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      page.send({'do': 'talk', 'n': 1, 'on': false, 'send': true});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.tap(find.byKey(const Key('ng-remote-pc-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('screen'), findsNothing);
+    expect(page.chat.done, isEmpty);
+    await tester.runAsync(() async {
+      voice.stops.single.complete('Đổi thành 600x600');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(page.chat.done.single, startsWith('send|Cột 500x500'));
+    expect(page.posts, hasLength(1));
+    expect(voice.disposeCount, 1);
+    await page.end();
+  });
+
+  testWidgets('the chat never lies over the computer\'s picture', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1194, 834);
+    _Screen.born = 0;
+    final page = await _openPage(
+      tester,
+      voice: FakeVoiceComposerAdapter(),
+      fromChat: true,
+    );
+    Rect picture() => tester.getRect(find.byType(_Screen));
+    for (final (size, beside) in [
+      (const Size(1194, 834), 844.0),
+      (const Size(834, 1194), 834.0),
+      (const Size(390, 800), 390.0),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      expect(picture().width, size.width);
+      final whole = picture();
+      page.send({'do': 'panel'});
+      await tester.pump();
+      expect(page.panel, findsOneWidget);
+      expect(picture().overlaps(tester.getRect(page.panel)), isFalse);
+      expect(picture().width, beside);
+      page.send({'do': 'panel'});
+      await tester.pump();
+      expect(page.panel, findsNothing);
+      expect(picture(), whole);
+    }
+    expect(_Screen.born, 1);
+    await page.end();
+  });
+
+  testWidgets('the microphone follows the finger, not the page', (
+    tester,
+  ) async {
+    final voice = FakeVoiceComposerAdapter();
+    final page = await _openPage(tester, voice: voice, fromChat: true);
+    final screen = find.text('screen');
+    await tester.tap(screen); // he has used the page
+    await tester.pump(const Duration(seconds: 2));
+    page.send({'do': 'talk', 'n': 1, 'on': true});
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(voice.listenCount, 0);
+
+    // A finger opens it. Lifted, it closes even if the page says nothing.
+    final finger = await tester.startGesture(tester.getCenter(screen));
+    page.send({'do': 'talk', 'n': 2, 'on': true});
+    await tester.pump();
+    await tester.pump();
+    expect(voice.listenCount, 1);
+
+    // The panel would move the picture under that finger: it waits.
+    page.chat.request = _mayI();
+    page.chat.changed();
+    await tester.pump();
+    expect(page.panel, findsNothing);
+    await finger.up();
+    await tester.pump();
+    expect(page.panel, findsOneWidget);
+    expect(voice.cancelCount, 0);
+    await tester.pump(const Duration(seconds: 3));
+    expect(voice.cancelCount, 1);
+    await page.end();
   });
 }

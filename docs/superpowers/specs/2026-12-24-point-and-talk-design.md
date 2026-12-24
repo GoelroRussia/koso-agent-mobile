@@ -4,7 +4,7 @@
 
 **Goals**
 - A chip shows what is selected in the Revit on top. Hold "Giữ để nói", speak, let go: the words go to the chat he came from (or a new one) with the file, the port and the element ids. Slide up to cancel.
-- The reply streams in a panel over the picture; approvals and the agent's questions are answered there. Holding the button while the agent asks one question answers it.
+- The reply streams in a panel beside the picture (above it when the iPad is upright), never over it: on iOS a touch on something above a web view can reach the page too (flutter#179916), and here that is a click on the PC. The panel's native part cannot be added to the upstream app, so `pointer_interceptor` is no option; approvals and the agent's questions are answered there. Holding the button while the agent asks one question answers it; a question that comes while he speaks is not answered by those words.
 - "Tua lại": every command an agent sent to Revit, from any chat or profile, with a picture before and after, a divider to compare, and "hold to ask for a fix" that names the step and both pictures.
 
 **Non-goals.** Drawing on the picture, a list of element parameters in the chip, pictures of a minimised Revit, undo.

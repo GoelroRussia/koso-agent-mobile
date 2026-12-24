@@ -97,6 +97,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   int _attempt = 0;
 
   NgRemotePcAssist? _assist;
+  NgChatController Function()? _newChat;
   late NgChatController? _chat = widget.chat;
   bool _panel = false;
 
@@ -109,6 +110,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_assist != null) _dashboard = NgScope.of(context).gateway.dashboard;
     if (_started) return;
     _started = true;
     unawaited(_load());
@@ -117,13 +119,17 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.newChat == null) return;
+    _newChat = widget.newChat;
+    if (_newChat == null) return;
     _chat?.addListener(_onChat);
     _onChat();
     _assist = NgRemotePcAssist(
-      read: (path) => _dashboard.remotePcRead(path, check: _checkOpen),
+      // Not cut short when the page closes: words he let go still need it.
+      read: (path) => _dashboard.remotePcRead(path, check: () {}),
       say: _say,
       toPage: _toPage,
+      question: () => _chat?.request,
+      touched: () => !_everTouched || _down.isNotEmpty || _justTouched,
       onPanel: _togglePanel,
       onOpenChat: _openStored,
       microphone: _takeMicrophone,
@@ -136,7 +142,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   GatewayWakeWordController? _wake;
   Future<void> _takeMicrophone(bool taken) async {
     if (!taken) return _wake?.setPausedForVoice(false);
-    _checkOpen();
+    if (!mounted) return;
     final wake = _wake = NgScope.of(context).gateway.wakeWord;
     await wake.pauseForVoice();
   }
@@ -150,17 +156,51 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     if (identical(request, _waiting)) return;
     _waiting = request;
     if (request == null || _panel) return;
+    // Opening it makes the picture smaller. Not under a finger that drags
+    // something in Revit: it opens as soon as that lifts.
+    if (_down.isEmpty) return _openPanel();
+    _openLater?.cancel();
+    _openLater = Timer(const Duration(seconds: 5), _openPanel);
+  }
+
+  Timer? _openLater;
+  void _openPanel() {
+    _openLater?.cancel();
+    _openLater = null;
     _panel = true;
     if (_started && mounted) setState(() {});
   }
 
-  void _checkOpen() {
-    if (!mounted) throw StateError('closed');
+  // Touches on the web view, as the app itself sees them.
+  final _down = <int>{};
+  bool _everTouched = false;
+  bool _justTouched = false;
+  Timer? _touchedFor;
+
+  void _onDown(PointerDownEvent e) {
+    _down.add(e.pointer);
+    _everTouched = _justTouched = true;
+    _touchedFor?.cancel();
+    _touchedFor = Timer(
+      const Duration(milliseconds: 1500),
+      () => _justTouched = false,
+    );
   }
 
-  DashboardClient get _dashboard {
-    _checkOpen();
-    return NgScope.of(context).gateway.dashboard;
+  void _onUp(PointerEvent e) {
+    _down.remove(e.pointer);
+    if (_down.isNotEmpty) return;
+    if (_openLater != null) _openPanel();
+    if (e is PointerUpEvent) _assist?.lifted();
+  }
+
+  late DashboardClient _dashboard;
+
+  /// Back to the app. Twice in a row would close the app's own page too.
+  bool _leave() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    Navigator.of(context).pop();
+    return true;
   }
 
   void _toPage(Map<String, Object?> message) {
@@ -173,24 +213,28 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     );
   }
 
+  /// Also after this page closed, for words he let go before that.
   Future<void> _say(RemotePcWords words) async {
-    _checkOpen();
     final open = _chat;
-    final chat = open == null || open.isDisposed ? widget.newChat!() : open;
-    if (!identical(chat, open)) {
-      open?.removeListener(_onChat);
-      chat.addListener(_onChat);
+    final chat = _chat = open == null || open.isDisposed ? _newChat!() : open;
+    if (mounted) {
+      if (!identical(chat, open)) {
+        open?.removeListener(_onChat);
+        chat.addListener(_onChat);
+      }
+      setState(() => _panel = true);
     }
-    setState(() {
-      _chat = chat;
-      _panel = true;
-    });
     await remotePcDeliver(
       chat,
       words,
-      bind: (session, revit) async {
+      bind: (session, revit, {required running}) async {
         try {
-          await _dashboard.remotePcBind(session, revit, check: _checkOpen);
+          await _dashboard.remotePcBind(
+            session,
+            revit,
+            check: () {},
+            running: running,
+          );
         } catch (e) {
           // The agent still knows the port from the words themselves.
           debugPrint('PC page: bind: $e');
@@ -213,14 +257,15 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     if (named(profile) != named(NgScope.of(context).gateway.profile)) {
       return _toPage({'event': 'elsewhere', 'profile': profile});
     }
-    Navigator.of(context).pop();
-    open(session);
+    if (_leave()) open(session);
   }
 
   @override
   void dispose() {
     _assist?.dispose();
     _chat?.removeListener(_onChat);
+    _openLater?.cancel();
+    _touchedFor?.cancel();
     // Leaves the RustDesk session at once instead of when the view is freed.
     final controller = _controller;
     if (controller != null) {
@@ -331,7 +376,8 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
             if (script == null || !remotePcIsClient(url)) return;
             final key = assist == null
                 ? ''
-                : 'window.__kosoKey=${jsonEncode(assist.key)};\n';
+                : 'window.__kosoKey=${jsonEncode(assist.key)};'
+                      'window.__kosoApi=2;\n';
             unawaited(
               controller.runJavaScript('$key$script').catchError((Object e) {
                 debugPrint('PC controls: $e');
@@ -367,7 +413,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
           key: const Key('ng-remote-pc-close'),
           icon: const Icon(Icons.close),
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _leave,
         ),
         title: Text(
           ngL.ng_remote_pc,
@@ -421,32 +467,55 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     );
   }
 
-  /// The view keeps its place in the tree, or it would start again.
+  /// The panel is beside the view, never over it: on iOS a touch on something
+  /// above a web view can reach the page as well (flutter#179916), and here
+  /// that is a click on the computer. The view keeps its place in the tree, or
+  /// it would start again.
   Widget _withPanel(Widget view) {
     final chat = _chat;
+    final open = _panel && chat != null && !chat.isDisposed;
     return LayoutBuilder(
-      builder: (context, box) => Stack(
-        children: [
-          Positioned.fill(child: view),
-          if (_panel && chat != null && !chat.isDisposed)
+      builder: (context, box) {
+        // Upright, the computer's wide picture leaves room above it.
+        final wide = box.maxWidth > box.maxHeight;
+        final side = open && wide ? math.min(350.0, box.maxWidth * .45) : 0.0;
+        final above = open && !wide ? math.min(320.0, box.maxHeight / 2) : 0.0;
+        return Stack(
+          children: [
             Positioned(
-              top: 12,
-              right: 12,
-              width: math.min(350, box.maxWidth - 24),
-              child: ConstrainedBox(
-                // The bar with the buttons stays free below it.
-                constraints: BoxConstraints(
-                  maxHeight: math.max(160, box.maxHeight - 110),
-                ),
-                child: NgRemotePcPanel(
-                  chat: chat,
-                  onClose: () => setState(() => _panel = false),
-                  onOpenChat: () => Navigator.of(context).pop(),
-                ),
+              key: const Key('ng-remote-pc-view'),
+              left: 0,
+              top: above,
+              right: side,
+              bottom: 0,
+              child: Listener(
+                onPointerDown: _onDown,
+                onPointerUp: _onUp,
+                onPointerCancel: _onUp,
+                child: view,
               ),
             ),
-        ],
-      ),
+            if (open)
+              Positioned(
+                top: 0,
+                right: 0,
+                width: wide ? side : box.maxWidth,
+                height: wide ? box.maxHeight : above,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: NgRemotePcPanel(
+                      chat: chat,
+                      onClose: () => setState(() => _panel = false),
+                      onOpenChat: _leave,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

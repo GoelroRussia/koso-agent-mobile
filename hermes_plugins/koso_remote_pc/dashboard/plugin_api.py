@@ -147,11 +147,13 @@ class Bind(BaseModel):
     pid: int = Field(gt=0)
     title: str = Field("", max_length=400)
     year: str = Field("", max_length=8)
+    running: bool = False
 
 
 @router.post("/bind")
 async def bind(body: Bind) -> dict[str, Any]:
-    return {"api": API_VERSION, "bound": await asyncio.to_thread(pick.bind, _root(), body.session, body.port, body.pid, body.title, body.year)}
+    return {"api": API_VERSION, "bound": await asyncio.to_thread(pick.bind, _root(), body.session, body.port, body.pid, body.title, body.year,
+                                                                   body.running)}
 
 
 @router.get("/steps")

@@ -84,11 +84,13 @@ extension RemotePcDashboardTransport on DashboardClient {
     );
   }
 
-  /// The chat [session] works in this Revit (from a `selection` answer).
+  /// The chat [session] works in this Revit (from a `selection` answer). While
+  /// it is [running] the plugin leaves the Revit it already works in.
   Future<void> remotePcBind(
     String session,
     Map<String, dynamic> revit, {
     required void Function() check,
+    bool running = false,
   }) async {
     final res = await _hostBrowserSend(
       'POST',
@@ -99,6 +101,7 @@ extension RemotePcDashboardTransport on DashboardClient {
         'pid': revit['pid'],
         'title': revit['where'] ?? '',
         'year': revit['year'] ?? '',
+        if (running) 'running': true,
       },
       maxBytes: 16 * 1024,
       check: check,
