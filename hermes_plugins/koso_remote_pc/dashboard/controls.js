@@ -266,7 +266,17 @@
   // ------------------------------------------------------------------- layer
 
   if (window.__kosoPc || typeof window.setByName !== 'function') return;
-  window.__kosoPc = { version: 1 };
+  const pc = (window.__kosoPc = { version: 2 });
+  const listeners = { click: [], layout: [], hide: [] }; // for revit.js
+  const fire = (name) => {
+    for (const fn of listeners[name]) {
+      try {
+        fn();
+      } catch (error) {
+        console.error('koso pc', name, error);
+      }
+    }
+  };
 
   const STORE = 'koso.pc';
   const prefs = { mode: 'pad', small: false, x: null, y: null };
@@ -302,7 +312,7 @@
     background:#e9edf2;touch-action:none}
   #bar button.on{background:#1c84ff;color:#fff}
   #bar #grip{background:none;min-width:26px;padding:0 4px;color:#8494a5}
-  #bar.small>:not(#grip):not(#fold){display:none}
+  #bar.small>:not(#grip):not(#fold):not(#talk){display:none}
   #bar i{width:1px;margin:6px 2px;background:#cfd7e0}
   #text{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;resize:none}
   #chip{position:absolute;inset:0;width:100%;height:100%;display:none;background:#1c84ff;color:#fff}
@@ -371,6 +381,7 @@
     flushMove();
     buttons.delete(button);
     mouse({ type: 'up', buttons: WIRE[button] });
+    if (button === 'left') fire('click');
   }
   // Every key names the held modifiers: the PC lets go of those a message does not mention.
   const key = (name, down, once) =>
@@ -587,6 +598,7 @@
   bar.querySelectorAll('[data-key]').forEach((el) => onTap(el, () => {
     tapKey(el.dataset.key);
     clear();
+    fire('click'); // Esc also changes what is selected
   }));
   onTap($('mode'), () => {
     gestures.cancel();
@@ -720,6 +732,7 @@
       bar.style.left = `${Math.max(8, Math.min(x, w - bar.offsetWidth - 8))}px`;
       bar.style.top = `${Math.max(8, Math.min(y, vis - bar.offsetHeight - 8))}px`;
       redraw();
+      fire('layout');
     } else {
       css.left = `${w - 112}px`;
       css.top = `${Math.round(h / 2)}px`;
@@ -738,6 +751,7 @@
   function hide(prompt) {
     if (!shown) return;
     releaseAll();
+    fire('hide');
     text.blur();
     shown = false;
     byPrompt = prompt;
@@ -883,6 +897,7 @@
   // The page may already be connected.
   const info = window.curConn && window.curConn._peerInfo;
   if (info && info.displays) setDisplays(info.displays);
+  Object.assign(pc, { doc, bar, layout, on: (name, fn) => listeners[name].push(fn) });
   label();
   layout();
 })();

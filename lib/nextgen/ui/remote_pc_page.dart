@@ -2,8 +2,11 @@
 // inside the app. The connected Hermes gives the RustDesk ID (the
 // `koso_remote_pc` plugin). The RustDesk password is typed in RustDesk's page
 // and never passes through this app's code. The same plugin gives the mouse
-// controls (`controls.js`), which run in the page once it has loaded.
+// controls (`controls.js`) and what goes with Revit (`revit.js`), which run in
+// the page once it has loaded; see [NgRemotePcAssist] for what they may ask.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -13,9 +16,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../../core/services/connection_manager.dart';
+import '../../core/services/voice_composer_adapter.dart';
+import '../data/chat_controller.dart';
+import '../data/remote_pc_assist.dart';
 import '../nextgen_l10n.dart';
 import '../theme/nextgen_theme.dart';
 import 'nextgen_scope.dart';
+import 'remote_pc_panel.dart';
 
 /// RustDesk's web client, opening the computer with [id].
 Uri remotePcAddress(String id) => Uri.parse('https://rustdesk.com/web/#/$id');
@@ -39,7 +46,26 @@ bool remotePcIsClient(String url) {
 }
 
 class NgRemotePcPage extends StatefulWidget {
-  const NgRemotePcPage({super.key, this.debugStatus, this.debugView});
+  const NgRemotePcPage({
+    super.key,
+    this.chat,
+    this.newChat,
+    this.openChat,
+    this.debugStatus,
+    this.debugView,
+    this.debugVoice,
+    this.debugAssist,
+  });
+
+  /// The chat he came from; without one, [newChat] makes it for his first
+  /// words.
+  final NgChatController? chat;
+
+  /// Null leaves the page without the agent: only the screen.
+  final NgChatController Function()? newChat;
+
+  /// Shows a stored chat in the app, once this page is closed.
+  final void Function(String session)? openChat;
 
   /// Replaces the question to Hermes (tests).
   @visibleForTesting
@@ -48,6 +74,12 @@ class NgRemotePcPage extends StatefulWidget {
   /// Replaces the web view (tests have none).
   @visibleForTesting
   final Widget Function(Uri address)? debugView;
+
+  /// Replaces the microphone, and hands out what the web page would talk to.
+  @visibleForTesting
+  final VoiceComposerAdapter Function()? debugVoice;
+  @visibleForTesting
+  final void Function(NgRemotePcAssist assist)? debugAssist;
 
   @override
   State<NgRemotePcPage> createState() => _NgRemotePcPageState();
@@ -62,6 +94,10 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   String? _error;
   bool _started = false;
   int _attempt = 0;
+
+  NgRemotePcAssist? _assist;
+  late NgChatController? _chat = widget.chat;
+  bool _panel = false;
 
   /// Phones and tablets have a web view here; a computer opens its browser.
   static bool get _hasWebView =>
@@ -78,7 +114,82 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.newChat == null) return;
+    _assist = NgRemotePcAssist(
+      read: (path) => _dashboard.remotePcRead(path, check: _checkOpen),
+      say: _say,
+      toPage: _toPage,
+      onPanel: _togglePanel,
+      onOpenChat: _openStored,
+      voice: widget.debugVoice,
+    );
+    widget.debugAssist?.call(_assist!);
+  }
+
+  void _checkOpen() {
+    if (!mounted) throw StateError('closed');
+  }
+
+  DashboardClient get _dashboard {
+    _checkOpen();
+    return NgScope.of(context).gateway.dashboard;
+  }
+
+  void _toPage(Map<String, Object?> message) {
+    final controller = _controller;
+    if (controller == null) return;
+    unawaited(
+      controller
+          .runJavaScript('window.__kosoPc?.fromApp?.(${jsonEncode(message)});0')
+          .catchError((Object e) => debugPrint('PC page: $e')),
+    );
+  }
+
+  Future<void> _say(RemotePcWords words) async {
+    _checkOpen();
+    final open = _chat;
+    final chat = open == null || open.isDisposed ? widget.newChat!() : open;
+    setState(() {
+      _chat = chat;
+      _panel = true;
+    });
+    await remotePcDeliver(
+      chat,
+      words,
+      bind: (session, revit) async {
+        try {
+          await _dashboard.remotePcBind(session, revit, check: _checkOpen);
+        } catch (e) {
+          // The agent still knows the port from the words themselves.
+          debugPrint('PC page: bind: $e');
+        }
+      },
+    );
+  }
+
+  void _togglePanel() {
+    if (!mounted) return;
+    if (_chat == null) return _toPage({'event': 'nochat'});
+    setState(() => _panel = !_panel);
+  }
+
+  /// The chat a replayed step came from. It opens only in its own profile.
+  void _openStored(String session, String profile) {
+    final open = widget.openChat;
+    if (!mounted || open == null) return;
+    String named(String? p) => p == null || p == 'default' ? '' : p;
+    if (named(profile) != named(NgScope.of(context).gateway.profile)) {
+      return _toPage({'event': 'elsewhere', 'profile': profile});
+    }
+    Navigator.of(context).pop();
+    open(session);
+  }
+
+  @override
   void dispose() {
+    _assist?.dispose();
     // Leaves the RustDesk session at once instead of when the view is freed.
     final controller = _controller;
     if (controller != null) {
@@ -167,6 +278,16 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
           )
         : WebViewController();
     unawaited(controller.setJavaScriptMode(JavaScriptMode.unrestricted));
+    final assist = _assist;
+    if (assist != null) {
+      // Before the page loads, or the page does not have it.
+      unawaited(
+        controller.addJavaScriptChannel(
+          'KosoApp',
+          onMessageReceived: (message) => assist.onMessage(message.message),
+        ),
+      );
+    }
     unawaited(
       controller.setNavigationDelegate(
         NavigationDelegate(
@@ -177,8 +298,11 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
           onPageFinished: (url) {
             final script = _controls;
             if (script == null || !remotePcIsClient(url)) return;
+            final key = assist == null
+                ? ''
+                : 'window.__kosoKey=${jsonEncode(assist.key)};\n';
             unawaited(
-              controller.runJavaScript(script).catchError((Object e) {
+              controller.runJavaScript('$key$script').catchError((Object e) {
                 debugPrint('PC controls: $e');
               }),
             );
@@ -245,7 +369,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       return const Center(child: CircularProgressIndicator());
     }
     final fake = widget.debugView;
-    if (fake != null) return fake(address);
+    if (fake != null) return _withPanel(fake(address));
     final controller = _controller;
     if (controller == null) {
       return _RemotePcMessage(
@@ -255,12 +379,43 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
             launchUrl(address, mode: LaunchMode.externalApplication),
       );
     }
-    return WebViewWidget(
-      controller: controller,
-      // Every drag, long press and pinch belongs to the remote screen.
-      gestureRecognizers: {
-        Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-      },
+    return _withPanel(
+      WebViewWidget(
+        controller: controller,
+        // Every drag, long press and pinch belongs to the remote screen.
+        gestureRecognizers: {
+          Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+        },
+      ),
+    );
+  }
+
+  /// The view keeps its place in the tree, or it would start again.
+  Widget _withPanel(Widget view) {
+    final chat = _chat;
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
+        children: [
+          Positioned.fill(child: view),
+          if (_panel && chat != null && !chat.isDisposed)
+            Positioned(
+              top: 12,
+              right: 12,
+              width: math.min(350, box.maxWidth - 24),
+              child: ConstrainedBox(
+                // The bar with the buttons stays free below it.
+                constraints: BoxConstraints(
+                  maxHeight: math.max(160, box.maxHeight - 110),
+                ),
+                child: NgRemotePcPanel(
+                  chat: chat,
+                  onClose: () => setState(() => _panel = false),
+                  onOpenChat: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

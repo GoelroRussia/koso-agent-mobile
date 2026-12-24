@@ -4,6 +4,9 @@ part of 'connection_manager.dart';
 /// computer Hermes runs on, and the mouse controls for its screen
 /// (`hermes_plugins/koso_remote_pc`).
 final _rustDeskId = RegExp(r'^[A-Za-z0-9_-]{6,32}$');
+final _remotePcPath = RegExp(
+  r'^[a-z0-9_-]{1,40}(/[a-z0-9_-]{1,40}){0,3}(\?[a-z0-9_=&-]{1,80})?$',
+);
 
 @immutable
 final class RemotePcStatus {
@@ -60,7 +63,50 @@ extension RemotePcDashboardTransport on DashboardClient {
     return script is String && script.isNotEmpty ? script : null;
   }
 
-  Uri _remotePcUri(String route) {
+  /// One of the plugin's answers for the PC page: what is selected in Revit,
+  /// the replay's steps and pictures. [path] comes from a web page, so it can
+  /// only name a route of this plugin, and only to read it.
+  Future<({int status, Object? body})> remotePcRead(
+    String path, {
+    required void Function() check,
+  }) async {
+    if (!_remotePcPath.hasMatch(path)) return (status: 400, body: null);
+    final [route, ...rest] = path.split('?');
+    final res = await _hostBrowserSend(
+      'GET',
+      _remotePcUri(route, rest.isEmpty ? null : rest.single),
+      maxBytes: 4 * 1024 * 1024,
+      check: check,
+    );
+    return (
+      status: res.status,
+      body: res.status == 200 ? jsonDecode(utf8.decode(res.body)) : null,
+    );
+  }
+
+  /// The chat [session] works in this Revit (from a `selection` answer).
+  Future<void> remotePcBind(
+    String session,
+    Map<String, dynamic> revit, {
+    required void Function() check,
+  }) async {
+    final res = await _hostBrowserSend(
+      'POST',
+      _remotePcUri('bind'),
+      body: {
+        'session': session,
+        'port': revit['port'],
+        'pid': revit['pid'],
+        'title': revit['where'] ?? '',
+        'year': revit['year'] ?? '',
+      },
+      maxBytes: 16 * 1024,
+      check: check,
+    );
+    if (res.status != 200) throw DashboardHttpException(res.status);
+  }
+
+  Uri _remotePcUri(String route, [String? query]) {
     final base = Uri.parse(_baseUrl);
     return base.replace(
       pathSegments: [
@@ -68,8 +114,9 @@ extension RemotePcDashboardTransport on DashboardClient {
         'api',
         'plugins',
         'koso_remote_pc',
-        route,
+        ...route.split('/'),
       ],
+      query: query,
     );
   }
 }

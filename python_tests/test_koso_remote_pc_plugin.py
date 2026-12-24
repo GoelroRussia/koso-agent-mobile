@@ -1,6 +1,7 @@
 """koso_remote_pc dashboard router with a fake RustDesk. Needs FastAPI; skipped where it is absent."""
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest import mock
 
 API_FILE = (Path(__file__).resolve().parents[1] / "hermes_plugins" / "koso_remote_pc" / "dashboard"
             / "plugin_api.py")
+os.environ["KOSO_PC_NO_RECORDER"] = "1"
 
 try:
     from fastapi import FastAPI
@@ -64,6 +66,8 @@ class RemotePcPluginTest(unittest.TestCase):
                 for text in ("một", "hai"):
                     file.write_text(text, encoding="utf-8")
                     self.assertEqual(self.client.get("/controls").json()["script"], text)
+                file.with_name("revit.js").write_text("ba", encoding="utf-8")
+                self.assertEqual(self.client.get("/controls").json()["script"], "hai\nba")
 
 
 if __name__ == "__main__":

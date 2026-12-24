@@ -67,6 +67,60 @@ void main() {
     expect(await ask(_json({'engine': 'rustdesk', 'script': 1})), isNull);
   });
 
+  test('the page reads only this plugin, and only plain paths', () async {
+    final urls = <Uri>[];
+    final client = _client(_json({'steps': <Object>[]}), seen: urls.add);
+    Future<({int status, Object? body})> read(String path) =>
+        client.remotePcRead(path, check: () {});
+    expect((await read('steps?limit=80&all=1')).body, {'steps': <Object>[]});
+    expect(urls.single.path, '/api/plugins/koso_remote_pc/steps');
+    expect(urls.single.query, 'limit=80&all=1');
+    await read('steps/12/after?small=1');
+    expect(urls.last.path, '/api/plugins/koso_remote_pc/steps/12/after');
+    for (final path in [
+      '',
+      '/steps',
+      '../koso-bim/update',
+      'steps/../../x',
+      'steps%2f1',
+      'https://evil.test',
+      'steps?a=1#x',
+      'a/b/c/d/e',
+    ]) {
+      expect((await read(path)).status, 400, reason: path);
+    }
+    expect(urls, hasLength(2));
+  });
+
+  test('a chat is tied to the Revit he pointed at', () async {
+    late http.Request sent;
+    final client = DashboardClient(
+      host: 'gw.test',
+      proxied: true,
+      httpClient: MockClient((request) async {
+        sent = request;
+        return _json({'bound': true});
+      }),
+    );
+    addTearDown(client.close);
+    await client.remotePcBind('s1', const {
+      'port': 8081,
+      'pid': 7,
+      'where': 'Tower',
+      'year': '2025',
+      'context': 'not sent',
+    }, check: () {});
+    expect(sent.method, 'POST');
+    expect(sent.url.path, '/api/plugins/koso_remote_pc/bind');
+    expect(jsonDecode(sent.body), {
+      'session': 's1',
+      'port': 8081,
+      'pid': 7,
+      'title': 'Tower',
+      'year': '2025',
+    });
+  });
+
   test('a refused sign-in is an error', () {
     expect(
       _ask(http.Response('{}', 401)),
