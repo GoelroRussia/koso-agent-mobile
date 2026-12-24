@@ -8,7 +8,7 @@ const { createGestures, createView, textDiff } = createRequire(import.meta.url)(
 );
 
 /** Gestures on a fake clock; `log` holds what would reach the PC. */
-function rig({ mode = 'pad', held = false, canPan = true } = {}) {
+function rig({ mode = 'pad', held = false, canPan = true, hits = () => true } = {}) {
   const log = [];
   const timers = new Map();
   let now = 0;
@@ -17,6 +17,7 @@ function rig({ mode = 'pad', held = false, canPan = true } = {}) {
     mode: () => mode,
     held: () => held,
     canPan: () => canPan,
+    hits,
     now: () => now,
     later: (fn, ms) => (timers.set(next, { fn, at: now + ms }), next++),
     cancel: (id) => timers.delete(id),
@@ -156,6 +157,82 @@ test('two fingers zoom and pan the picture, and never click', () => {
   r.wait(1000);
   assert.ok(r.kinds().includes('view in'));
   assert.ok(r.kinds().every((k) => k.startsWith('view')));
+});
+
+/** Two fingers land and lift a little apart, as they do; `drift` is what they wander meanwhile. */
+function twoFingerTap(r, { x = 100, y = 100, apart = 60, forMs = 120, drift = 0 } = {}) {
+  r.g.down(1, x, y);
+  r.wait(20);
+  r.g.down(2, x + apart, y);
+  r.wait(forMs);
+  if (drift) (r.g.move(1, x + drift, y), r.g.move(2, x + apart + drift, y));
+  r.g.up(2);
+  r.wait(15);
+  r.g.up(1);
+}
+
+test('a two-finger tap is one right click where the cursor is', () => {
+  for (const canPan of [false, true]) {
+    for (const drift of [0, 6]) {
+      const r = rig({ canPan });
+      twoFingerTap(r, { drift });
+      r.wait(1000);
+      assert.deepEqual(r.kinds(), ['press right', 'release right'], `${canPan} ${drift}`);
+    }
+  }
+});
+
+test('touch mode: a two-finger tap clicks right between the fingers', () => {
+  const r = rig({ mode: 'touch' });
+  twoFingerTap(r, { x: 40, y: 50, apart: 60 });
+  r.wait(1000);
+  assert.deepEqual(r.kinds(), ['jump 70 50', 'press right', 'release right']);
+});
+
+test('select with a tap, then a two-finger tap at once: left, then right', () => {
+  const r = rig();
+  r.tap();
+  r.wait(80);
+  twoFingerTap(r);
+  r.wait(1000);
+  assert.deepEqual(r.kinds(), ['press left', 'release left', 'press right', 'release right']);
+});
+
+test('two fingers that rest, or join one that was moving, do not click', () => {
+  const rest = rig();
+  twoFingerTap(rest, { forMs: 700 });
+  rest.wait(1000);
+  assert.deepEqual(rest.kinds(), []);
+
+  const joined = rig();
+  joined.g.down(1, 100, 100);
+  joined.g.move(1, 140, 100);
+  joined.g.down(2, 200, 100);
+  joined.wait(60);
+  joined.g.up(2);
+  joined.g.up(1);
+  joined.wait(1000);
+  assert.deepEqual(joined.buttons(), []);
+
+  const barHeld = rig({ held: true });
+  twoFingerTap(barHeld);
+  barHeld.wait(1000);
+  assert.deepEqual(barHeld.buttons(), []);
+});
+
+test('touch mode: beside the picture nothing is clicked, and a finger there still counts as one of two', () => {
+  const hits = (x) => x >= 80;
+  for (const act of [(r) => r.tap(20, 50), (r) => (r.g.down(1, 20, 50), r.wait(700), r.g.up(1)),
+    (r) => (r.g.down(1, 20, 50), r.g.move(1, 120, 50), r.g.up(1)), (r) => twoFingerTap(r, { x: 10, apart: 60 })]) {
+    const r = rig({ mode: 'touch', hits });
+    act(r);
+    r.wait(1000);
+    assert.deepEqual(r.kinds(), []);
+  }
+  const edge = rig({ mode: 'touch', hits });
+  twoFingerTap(edge, { x: 60, y: 50, apart: 60 }); // the first finger is beside it
+  edge.wait(1000);
+  assert.deepEqual(edge.kinds(), ['jump 90 50', 'press right', 'release right']);
 });
 
 test('at fit a two-finger drag scrolls', () => {

@@ -3,7 +3,7 @@
   "label": "KOSO remote PC",
   "description": "The PC page of the KOSO Agent app: this computer's screen, its mouse controls and its Revit.",
   "icon": "Monitor",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "tab": { "path": "/koso-remote-pc", "hidden": true },
   "entry": "dist/index.js",
   "api": "plugin_api.py"

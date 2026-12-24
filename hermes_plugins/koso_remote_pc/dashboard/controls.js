@@ -14,13 +14,15 @@
   const HOLD_MS = 500; // right click
   const TAP_GAP_MS = 220; // the press of a tap waits this long for a second tap
   const DRAG_MS = 180; // second tap held this long is a drag
+  const TAP_MS = 400; // a tap of two or three fingers is over by then
   const NEAR = 36; // px between two taps of a double tap (touch mode)
 
   /**
    * Fingers to mouse. A tap presses at once and releases a little later: a second finger-down in
    * between continues the same press as a drag, so a drag never starts with a double click.
+   * Two fingers: a tap is a right click, a drag scrolls (or moves the zoomed picture), a pinch zooms.
    */
-  function createGestures({ mode, held, canPan, later, cancel, out, now = () => Date.now() }) {
+  function createGestures({ mode, held, canPan, hits = () => true, later, cancel, out, now = () => Date.now() }) {
     const fingers = new Map();
     let state = 'idle';
     let start = null; // where the first finger, or the centre of several, began
@@ -30,6 +32,7 @@
     let timer = null;
     let pressed = false;
     let tapAt = null; // the last tap, while its press is still down
+    let pair = false; // the second finger joined one that had not moved
 
     const stop = () => {
       if (timer !== null) cancel(timer);
@@ -56,6 +59,16 @@
       out.release(button);
     };
     const touch = () => mode() === 'touch';
+    /**
+     * Touch mode clicks where the fingers are. Beside the picture that would be the PC's screen edge (a Close
+     * button, say), so nothing is clicked there. The touchpad clicks where the cursor is.
+     */
+    const aim = () => {
+      if (!touch()) return true;
+      if (!hits(start.x, start.y)) return false;
+      out.jump(start.x, start.y);
+      return true;
+    };
     const measure = () => {
       const all = [...fingers.values()];
       const x = all.reduce((sum, f) => sum + f.x, 0) / all.length;
@@ -85,14 +98,14 @@
           state = 'pending';
           after(HOLD_MS, () => {
             state = 'dead';
-            if (touch()) out.jump(start.x, start.y);
-            click('right');
+            if (aim()) click('right');
           });
         }
         return;
       }
       release();
       spread = start.s;
+      pair = n === 2 && (state === 'pending' || state === 'second');
       state = n === 2 ? 'two' : n === 3 ? 'three' : 'dead';
     }
 
@@ -110,12 +123,14 @@
 
       if (state === 'pending' && moved) {
         stop();
-        if (touch()) {
-          out.jump(start.x, start.y);
+        if (!touch()) {
+          state = 'move';
+        } else if (aim()) {
           press();
           state = 'drag';
         } else {
-          state = 'move';
+          state = 'dead';
+          return;
         }
       } else if (state === 'second' && moved) {
         stop();
@@ -139,10 +154,12 @@
       if (!fingers.delete(id)) return;
       if (state === 'drag' && id !== first) return;
       if (state === 'pending') {
-        if (touch()) out.jump(start.x, start.y);
-        press();
-        tapAt = start;
-        after(TAP_GAP_MS, release);
+        stop();
+        if (aim()) {
+          press();
+          tapAt = start;
+          after(TAP_GAP_MS, release);
+        }
       } else if (state === 'second') {
         const at = tapAt;
         release();
@@ -151,7 +168,9 @@
         after(60, release);
       } else if (state === 'drag') {
         release();
-      } else if (state === 'three' && now() - startedAt < 400) {
+      } else if (state === 'two' && pair && now() - startedAt < TAP_MS) {
+        if (aim()) click('right');
+      } else if (state === 'three' && now() - startedAt < TAP_MS) {
         click('middle');
       }
       state = fingers.size ? 'dead' : 'idle';
@@ -478,6 +497,7 @@
     mode: () => prefs.mode,
     held: () => bar.querySelector('[data-hold].on') !== null,
     canPan: view.canPan,
+    hits: view.hits,
     later: (fn, ms) => setTimeout(fn, ms),
     cancel: clearTimeout,
     out: {
@@ -537,11 +557,7 @@
     if (pos) for (const t of e.changedTouches) fn(t);
   };
   const hard = { passive: false };
-  stage.addEventListener('touchstart', eachTouch((t) => {
-    // Beside the picture, "click here" would hit the PC's screen edge: a Close button, say.
-    if (prefs.mode === 'touch' && !view.hits(t.clientX, t.clientY)) return;
-    gestures.down(t.identifier, t.clientX, t.clientY);
-  }), hard);
+  stage.addEventListener('touchstart', eachTouch((t) => gestures.down(t.identifier, t.clientX, t.clientY)), hard);
   stage.addEventListener('touchmove', eachTouch((t) => gestures.move(t.identifier, t.clientX, t.clientY)), hard);
   stage.addEventListener('touchend', eachTouch((t) => gestures.up(t.identifier)), hard);
   stage.addEventListener('touchcancel', () => gestures.cancel());

@@ -3,8 +3,8 @@
 **Intent.** RustDesk's own touch controls are hard to use on the iPad. The owner wants the PC page to handle like AnyDesk.
 
 **Goals**
-- Touchpad mode (default): 1-finger drag moves the cursor, tap = left click, double tap = double click, hold = right click, tap then hold and drag = drag, 3-finger tap = middle click, 3-finger swipe = wheel, 2 fingers = zoom and pan the picture.
-- Touch mode: a tap clicks where the finger is; a 1-finger drag drags.
+- Touchpad mode (default): 1-finger drag moves the cursor, tap = left click, double tap = double click, hold = right click, 2-finger tap = right click, tap then hold and drag = drag, 3-finger tap = middle click, 3-finger swipe = wheel, 2-finger drag = scroll (moves the picture when zoomed), pinch = zoom.
+- Touch mode: a tap clicks where the finger is; a 1-finger drag drags; a 2-finger tap clicks right between the fingers. Beside the picture nothing is clicked.
 - A floating bar that moves and collapses: Touchpad/Touch, Left/Middle/Right (press and hold), Ctrl/Shift/Alt (stay down until tapped again), Esc, keyboard, display 1|2, RustDesk's menu, collapse. Holding Middle with one hand and dragging with the other pans in Revit; with Shift it orbits.
 - The layer shows only after the first picture, so RustDesk's password page is untouched.
 - The layer is served by the `koso_remote_pc` plugin, so later tuning needs no new IPA.
