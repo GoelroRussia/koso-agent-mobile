@@ -37,6 +37,63 @@ void main() {
       expect(link.params.containsKey('arbitrary'), isFalse);
     });
 
+    test('the KOSO widget rows: a task chat and an MCP command', () {
+      final task = parseHermesDeepLink(
+        'hermes://open/koso/tasks?session=tip-1&chat_profile=demo-profile',
+      )!;
+      expect(task.kind, HermesDeepLinkKind.open);
+      expect(task.path, '/koso/tasks');
+      expect(task.params, {'session': 'tip-1', 'chat_profile': 'demo-profile'});
+
+      final mcp = parseHermesDeepLink(
+        'hermes://open/koso/mcp?call=42&session=tip-1&chat_profile=',
+      )!;
+      expect(mcp.kind, HermesDeepLinkKind.open);
+      expect(mcp.path, '/koso/mcp');
+      expect(mcp.params, {'call': '42', 'session': 'tip-1', 'chat_profile': ''});
+
+      // No params at all still opens the pane.
+      final bare = parseHermesDeepLink('hermes://open/koso/mcp')!;
+      expect(bare.path, '/koso/mcp');
+      expect(bare.params, isEmpty);
+    });
+
+    test('the KOSO widget links reject a bad call id or profile', () {
+      for (final url in [
+        'hermes://open/koso/mcp?call=abc',
+        'hermes://open/koso/mcp?call=-1',
+        'hermes://open/koso/mcp?call=',
+        'hermes://open/koso/mcp?call=1234567890123',
+        'hermes://open/koso/mcp?call=1%3B2',
+        'hermes://open/koso/tasks?session=tip-1&chat_profile=a%2Fb',
+        'hermes://open/koso/tasks?session=tip-1&chat_profile=a%20b',
+        'hermes://open/koso/tasks?session=tip-1&chat_profile=${'p' * 65}',
+        'hermes://open/koso/tasks?session=bad%20id',
+        'hermes://open/koso/tasks?session=',
+      ]) {
+        expect(parseHermesDeepLink(url)!.isIgnored, isTrue, reason: url);
+      }
+      expect(
+        parseHermesDeepLink(
+          'hermes://open/koso/tasks?chat_profile=${'p' * 64}',
+        )!.isIgnored,
+        isFalse,
+      );
+    });
+
+    test('call and chat_profile pass only on the KOSO paths', () {
+      final other = parseHermesDeepLink(
+        'hermes://open/koso/other?call=7&chat_profile=demo&session=tip-1',
+      )!;
+      expect(other.path, '/koso/other');
+      expect(other.params, {'session': 'tip-1'});
+      final settings = parseHermesDeepLink(
+        'hermes://open/settings?call=abc&chat_profile=a%2Fb',
+      )!;
+      expect(settings.isIgnored, isFalse);
+      expect(settings.params, isEmpty);
+    });
+
     test('settings route requires a known tab', () {
       final ok = parseHermesDeepLink('hermes://settings/appearance')!;
       expect(ok.kind, HermesDeepLinkKind.settings);

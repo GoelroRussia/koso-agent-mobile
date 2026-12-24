@@ -183,6 +183,18 @@ const _knownSettingsTabs = {
 /// Route params this build understands and allows through after validation.
 const _knownOpenParams = {'prefill', 'session', 'archived', 'pinned'};
 
+/// The KOSO home-screen widget's rows: a chat of the "Công việc" pane
+/// (`/koso/tasks`) or one MCP command (`/koso/mcp`). Only these paths take
+/// [_kosoParams], each validated.
+const _kosoPaths = {'/koso/tasks', '/koso/mcp'};
+const _kosoParams = {'chat_profile', 'call'};
+
+/// A Hermes profile name; empty is the server's default profile.
+final RegExp _profileRe = RegExp(r'^[A-Za-z0-9._-]{0,64}$');
+
+/// An MCP call id of the koso-bim log: digits only.
+final RegExp _callRe = RegExp(r'^[0-9]{1,12}$');
+
 /// Validates a path segment, returning it unchanged or null.
 String? _safeRouteSegment(String segment) {
   if (!_routeComponentRe.hasMatch(segment)) return null;
@@ -288,9 +300,21 @@ HermesDeepLink? parseHermesDeepLink(String? raw) {
     // path is either an explicit rawRoute or an implicit session-scoped one.
     final path = _safePath(normalizedPath);
     if (path == null) return const HermesDeepLink.ignore();
+    final koso = _kosoPaths.contains(path);
+    if (koso) {
+      final profile = params['chat_profile'];
+      if (profile != null && !_profileRe.hasMatch(profile)) {
+        return const HermesDeepLink.ignore();
+      }
+      final call = params['call'];
+      if (call != null && !_callRe.hasMatch(call)) {
+        return const HermesDeepLink.ignore();
+      }
+    }
     final allowlisted = <String, String>{};
     for (final entry in params.entries) {
-      if (_knownOpenParams.contains(entry.key)) {
+      if (_knownOpenParams.contains(entry.key) ||
+          (koso && _kosoParams.contains(entry.key))) {
         allowlisted[entry.key] = entry.value;
       }
     }

@@ -150,6 +150,12 @@ class _NgMainPageState extends State<_NgMainContent>
   /// Whether the "Công việc" pane stands right of the chat (wide windows).
   bool _tasksPaneOpen = false;
 
+  /// Tells the pane (column or page) which tab and item a link wants.
+  final _tasksTarget = NgTasksPaneController();
+
+  /// The narrow window's "Công việc" page while it is pushed.
+  Route<void>? _tasksRoute;
+
   /// Desktop keyboard shortcut subscription (no-op on touch platforms).
   StreamSubscription<DesktopShortcut>? _desktopShortcutSub;
   VoidCallback? _deepLinkListener;
@@ -244,6 +250,7 @@ class _NgMainPageState extends State<_NgMainContent>
     widget.launchIntents?.pendingQuickChat.removeListener(_onExternalAction);
     _desktopShortcutSub?.cancel();
     _quickEntryTargets?.call();
+    _tasksTarget.dispose();
     final deepLinkListener = _deepLinkListener;
     if (deepLinkListener != null) {
       HermesDeepLinkService.shared.pendingLink.removeListener(deepLinkListener);
@@ -1463,6 +1470,18 @@ class _NgMainPageState extends State<_NgMainContent>
         return;
       }
     }
+    if (peek.kind == HermesDeepLinkKind.open && peek.path == '/koso/tasks') {
+      // A chat of this profile opens like a session link: after the list.
+      final id = peek.params['session'];
+      final sessions = _sessions;
+      if (id != null &&
+          _isShownProfile(peek.params['chat_profile']) &&
+          (sessions == null ||
+              (sessions.loading &&
+                  !sessions.sessions.any((s) => s.id == id)))) {
+        return;
+      }
+    }
     final link = HermesDeepLinkService.shared.takePendingLink();
     if (link == null || !mounted || link.isIgnored) return;
     if (_landing) _openId(null, '');
@@ -1482,7 +1501,11 @@ class _NgMainPageState extends State<_NgMainContent>
         return;
       case HermesDeepLinkKind.open:
         final path = link.path ?? '';
-        if (path.startsWith('/settings')) {
+        if (path == '/koso/tasks') {
+          _openKosoTask(link.params);
+        } else if (path == '/koso/mcp') {
+          _showTasks(NgTasksPaneTarget.mcp(call: link.params['call'] ?? ''));
+        } else if (path.startsWith('/settings')) {
           _go(
             NgDestination.settings,
             settingsCategory: SettingsCategory.fromPath(path),
@@ -1681,11 +1704,60 @@ class _NgMainPageState extends State<_NgMainContent>
     );
   }
 
+  /// Whether [profile] (a chat's Hermes profile; null / '' = the server's
+  /// default) is the one this window talks to.
+  bool _isShownProfile(String? profile) =>
+      tasksProfileName(profile) ==
+      tasksProfileName(NgScope.of(context).gateway.profile);
+
+  /// A home-screen widget row of a chat (`hermes://open/koso/tasks`): a chat
+  /// of this profile opens like the pane's "Mở chat"; another profile's is
+  /// shown in the pane (its detail, and the other-profile toast).
+  void _openKosoTask(Map<String, String> params) {
+    final session = params['session'] ?? '';
+    final profile = params['chat_profile'] ?? '';
+    if (session.isNotEmpty && _isShownProfile(profile)) {
+      _scaffold.currentState?.closeDrawer();
+      final match = _sessions?.sessions
+          .where((s) => s.id == session)
+          .firstOrNull;
+      final opened = _openTaskChat(
+        session,
+        profile,
+        match == null ? '' : ngSessionTitle(match),
+      );
+      // As "Mở chat" on the page: the page closes over the opened chat.
+      final route = _tasksRoute;
+      if (opened && route != null && route.isActive) {
+        final navigator = Navigator.of(context);
+        route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+      }
+      return;
+    }
+    _showTasks(
+      NgTasksPaneTarget.tasks(
+        session: session,
+        profile: profile,
+        notice: session.isEmpty
+            ? ''
+            : '$kTasksOtherProfile: ${profile.isEmpty ? 'default' : profile}',
+      ),
+    );
+  }
+
+  /// Opens the pane (column on wide windows, page on narrow) on [target].
+  void _showTasks(NgTasksPaneTarget target) {
+    _tasksTarget.show(target);
+    final route = _tasksRoute;
+    // The page on screen takes the target itself.
+    if (!isExpandedWindow(context) && route != null && route.isActive) return;
+    _go(NgDestination.tasks);
+  }
+
   /// A chat of the "Công việc" pane: it opens only in its own profile.
   bool _openTaskChat(String session, String profile, String title) {
     if (!mounted || session.isEmpty) return false;
-    String named(String? p) => p == null || p == 'default' ? '' : p;
-    if (named(profile) != named(NgScope.of(context).gateway.profile)) {
+    if (!_isShownProfile(profile)) {
       ngToast(
         context,
         '$kTasksOtherProfile: ${profile.isEmpty ? 'default' : profile}',
@@ -1790,7 +1862,10 @@ class _NgMainPageState extends State<_NgMainContent>
         initialCategory: settingsCategory,
         initialTarget: settingsTarget,
       ),
-      NgDestination.tasks => NgTasksPage(onOpenChat: _openTaskChat),
+      NgDestination.tasks => NgTasksPage(
+        onOpenChat: _openTaskChat,
+        controller: _tasksTarget,
+      ),
       NgDestination.remotePc => NgRemotePcPage(
         chat: _plainChatVisible ? _chat : null,
         newChat: () {
@@ -1799,17 +1874,16 @@ class _NgMainPageState extends State<_NgMainContent>
         },
       ),
     };
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
-            // No swipe back: drags there move the remote pointer.
-            fullscreenDialog: d == NgDestination.remotePc,
-            builder: (_) => page,
-          ),
-        )
-        .then((_) {
-          if (mounted && d == NgDestination.settings) setState(() {});
-        });
+    final route = MaterialPageRoute<void>(
+      // No swipe back: drags there move the remote pointer.
+      fullscreenDialog: d == NgDestination.remotePc,
+      builder: (_) => page,
+    );
+    if (d == NgDestination.tasks) _tasksRoute = route;
+    Navigator.of(context).push(route).then((_) {
+      if (identical(_tasksRoute, route)) _tasksRoute = null;
+      if (mounted && d == NgDestination.settings) setState(() {});
+    });
   }
 
   @override
@@ -1911,6 +1985,7 @@ class _NgMainPageState extends State<_NgMainContent>
                     left: false,
                     child: NgTasksPane(
                       onOpenChat: _openTaskChat,
+                      controller: _tasksTarget,
                       onClose: () => setState(() => _tasksPaneOpen = false),
                     ),
                   ),

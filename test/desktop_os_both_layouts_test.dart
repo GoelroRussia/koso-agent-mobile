@@ -29,6 +29,9 @@ import 'package:hermes_android/nextgen/ui/capabilities_page.dart';
 import 'package:hermes_android/nextgen/ui/main_page.dart';
 import 'package:hermes_android/nextgen/ui/nextgen_scope.dart';
 import 'package:hermes_android/nextgen/ui/settings_page.dart';
+import 'package:hermes_android/nextgen/ui/tasks_pane.dart';
+import 'package:hermes_android/nextgen/data/tasks_feed.dart'
+    show kTasksOtherProfile;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -146,6 +149,76 @@ class _ShellGatewayFixture {
               },
             ],
             'total': 2,
+          }),
+        );
+      } else if (path == '/api/plugins/koso-bim/tasks/overview') {
+        // Synthetic koso-bim pane data: one chat of another profile.
+        final card = {
+          'id': 'root-9',
+          'tip': 'tip-9',
+          'title': 'Synthetic other-profile chat',
+          'profile': 'demo-profile',
+          'state': 'running',
+          'todos': <Object>[],
+          'done': 0,
+          'total': 0,
+          'current': null,
+          'asking': '',
+          'last_activity': 1700000100,
+          'live': true,
+        };
+        req.response.statusCode = 200;
+        req.response.write(
+          jsonEncode({
+            'ok': true,
+            'now': 1700000200,
+            'chats': [card],
+            'background': {'processes': <Object>[], 'subagents': <Object>[]},
+            'cron': <Object>[],
+            if (req.uri.queryParameters.containsKey('session'))
+              'detail': {
+                ...card,
+                'request': 'Synthetic request',
+                'started_at': 1700000000,
+                'steps': <Object>[],
+                'more': 0,
+              },
+          }),
+        );
+      } else if (path == '/api/plugins/koso-bim/mcp/log') {
+        req.response.statusCode = 200;
+        req.response.write(
+          jsonEncode({
+            'ok': true,
+            'now': 1700000200,
+            'calls': [
+              for (final id in [8, 7])
+                {
+                  'id': id,
+                  'at': 1700000000 + id,
+                  'app': 'Revit',
+                  'cmd': 'get_selected_elements',
+                  'action': '',
+                  'label': 'Synthetic command $id',
+                  'write': false,
+                  'params': '{}',
+                  'session': 'tip-9',
+                  'profile': '',
+                  'port': 8080,
+                  'title': 'Sample.rvt',
+                  'year': '2025',
+                  'ms': 120,
+                  'state': 'ok',
+                  'note': '',
+                  'chat_id': 'root-9',
+                  'chat_tip': 'tip-9',
+                  'chat_title': 'Synthetic other-profile chat',
+                  'chat_profile': 'demo-profile',
+                  'request': null,
+                },
+            ],
+            'focus': '',
+            'today': {'count': 2, 'errors': 0},
           }),
         );
       } else if (path.startsWith('/api/sessions/')) {
@@ -411,6 +484,134 @@ void main() {
           await advance();
           expect(fixture.resumedIds, contains(id));
           expect(fixture.promptSubmissions, 0);
+          await unmountNextGen(tester, gateway);
+        },
+      );
+
+      testWidgets(
+        'KOSO widget links open the pane on the right tab and item, or the chat',
+        (tester) async {
+          final previous = HttpOverrides.current;
+          HttpOverrides.global = null;
+          addTearDown(() => HttpOverrides.global = previous);
+          final fixture = (await tester.runAsync(_ShellGatewayFixture.start))!;
+          addTearDown(fixture.close);
+          Future<void> advance([int n = 20]) async {
+            for (var i = 0; i < n; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 15)),
+              );
+              await tester.pump(const Duration(milliseconds: 40));
+            }
+          }
+
+          // Cold start, wide window: an MCP row's link waits for the shell.
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/mcp?call=7&session=tip-9&chat_profile=demo-profile',
+          );
+          final gateway = await pumpNextGenShell(
+            tester,
+            fixture,
+            const Size(1366, 1024),
+          );
+          await advance();
+          expect(find.byType(NgTasksPane), findsOneWidget);
+          expect(find.byType(NgTasksPage), findsNothing);
+          expect(find.byKey(const ValueKey('ng-mcp-detail-7')), findsOneWidget);
+          expect(find.byKey(const ValueKey('ng-mcp-detail-8')), findsNothing);
+
+          // A chat of another profile: tab Công việc, its detail, the toast.
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/tasks?session=tip-9&chat_profile=demo-profile',
+          );
+          await advance();
+          expect(
+            find.byKey(const ValueKey('ng-task-detail-root-9')),
+            findsOneWidget,
+          );
+          expect(
+            find.text('$kTasksOtherProfile: demo-profile'),
+            findsOneWidget,
+          );
+
+          // An unknown chat of another profile: just the list, no toast.
+          await tester.tap(find.byKey(const ValueKey('ng-task-back')));
+          await advance(5);
+          ScaffoldMessenger.of(
+            tester.element(find.byType(NgTasksPane)),
+          ).removeCurrentSnackBar();
+          await advance(5);
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/tasks?session=missing-9&chat_profile=demo-profile',
+          );
+          await advance();
+          expect(
+            find.byKey(const ValueKey('ng-task-card-demo-profile:root-9')),
+            findsOneWidget,
+          );
+          expect(find.textContaining(kTasksOtherProfile), findsNothing);
+
+          // A chat of this window's profile opens like "Mở chat".
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/tasks?session=s-beta&chat_profile=',
+          );
+          await advance();
+          expect(fixture.resumedIds, contains('s-beta'));
+          expect(fixture.promptSubmissions, 0);
+          // No takeException: a layout error fails the test with its details.
+          await unmountNextGen(tester, gateway);
+        },
+      );
+
+      testWidgets(
+        'KOSO widget links on a narrow window push the Công việc page once',
+        (tester) async {
+          final previous = HttpOverrides.current;
+          HttpOverrides.global = null;
+          addTearDown(() => HttpOverrides.global = previous);
+          final fixture = (await tester.runAsync(_ShellGatewayFixture.start))!;
+          addTearDown(fixture.close);
+          Future<void> advance([int n = 20]) async {
+            for (var i = 0; i < n; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 15)),
+              );
+              await tester.pump(const Duration(milliseconds: 40));
+            }
+          }
+
+          final gateway = await pumpNextGenShell(
+            tester,
+            fixture,
+            const Size(390, 844),
+          );
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/tasks?session=tip-9&chat_profile=demo-profile',
+          );
+          await advance();
+          expect(find.byType(NgTasksPage), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('ng-task-detail-root-9')),
+            findsOneWidget,
+          );
+
+          // The page on screen takes the next link itself.
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/mcp?call=8',
+          );
+          await advance();
+          expect(find.byType(NgTasksPage), findsOneWidget);
+          expect(find.byKey(const ValueKey('ng-mcp-detail-8')), findsOneWidget);
+
+          // A chat of this profile closes the page over the opened chat.
+          HermesDeepLinkService.shared.handleRawLink(
+            'hermes://open/koso/tasks?session=s-beta',
+          );
+          await advance(30);
+          expect(find.byType(NgTasksPage), findsNothing);
+          expect(fixture.resumedIds, contains('s-beta'));
+          expect(fixture.promptSubmissions, 0);
+          expect(tester.takeException(), isNull);
           await unmountNextGen(tester, gateway);
         },
       );

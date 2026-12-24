@@ -18,3 +18,15 @@
 **Not mirrored.** The PC's "Chat này" mode and the `session.active_list` RPC (the iPad has no focused PC chat; the overview's own waiting state is used), the MCP program filter chips and "Chỉ chat này".
 
 **Constraints.** All texts Vietnamese (the tile label is the `ng_tasks_pane` string, Vietnamese in every locale). No new packages. Test data is synthetic.
+
+## Widget links
+
+Each row of the home-screen widget opens its item in the app (the URLs are fixed by the widget):
+- `hermes://open/koso/tasks?session=<chat tip id>&chat_profile=<profile>`
+- `hermes://open/koso/mcp?call=<call id>&session=<chat tip id>&chat_profile=<profile>`
+
+**Router.** `open` links with path `/koso/tasks` or `/koso/mcp` also pass `chat_profile` (`^[A-Za-z0-9._-]{0,64}$`, "" = the server's default profile) and `call` (digits, at most 12). `session` is checked as for every link. A bad value ignores the whole link; on other paths the two params are dropped. No side effects, nothing is sent.
+
+**Main page.** `/koso/tasks`: a chat of the window's own profile ("" / absent / "default" alike) opens as "Mở chat" does (after the session list is loaded on a cold start; on a narrow window the Công việc page closes over it). Another profile's chat: the pane (column on wide, page on narrow) opens on Công việc with that chat's detail and the other-profile toast; an unknown chat leaves the card list, no toast. `/koso/mcp`: the pane opens on Lệnh MCP with that command's group unfolded, its detail open and scrolled into view; an unknown id leaves just the tab.
+
+**Pane.** `NgTasksPaneController` (owned by the main page) hands an `NgTasksPaneTarget` (tab + chat or call) to the pane, whether it is already built or built next. The pane shows the item at once when its data has it, otherwise on its next answer; an answer without it ends the wait.

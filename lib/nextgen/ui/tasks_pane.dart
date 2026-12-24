@@ -4,6 +4,7 @@
 // (its route on top, the app in sight), never while hidden. On a wide window
 // it stands right of the chat; on a narrow one [NgTasksPage] shows it.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -11,17 +12,68 @@ import '../data/tasks_feed.dart';
 import '../nextgen_l10n.dart';
 import '../theme/nextgen_theme.dart';
 import 'nextgen_scope.dart';
+import 'widgets.dart' show ngToast;
 
 /// Opens [session] (the chat's newest stored id) of [profile] in the app.
 /// False when it cannot be opened here: the pane stays as it is.
 typedef NgOpenTaskChat =
     bool Function(String session, String profile, String title);
 
+/// Same profile: '' and 'default' are both the server's default profile.
+String tasksProfileName(String? profile) =>
+    profile == null || profile == 'default' ? '' : profile;
+
+/// What a link (a home-screen widget row) asks the pane to show: a tab and,
+/// on it, one item. An item the pane does not know leaves just the tab.
+class NgTasksPaneTarget {
+  /// Tab "Công việc" with the detail of chat [session] (its id or tip) of
+  /// [profile]; [notice] is toasted once when that chat is found.
+  const NgTasksPaneTarget.tasks({
+    this.session = '',
+    this.profile = '',
+    this.notice = '',
+  }) : mcp = false,
+       call = '';
+
+  /// Tab "Lệnh MCP" with command [call] open and scrolled into view.
+  const NgTasksPaneTarget.mcp({this.call = ''})
+    : mcp = true,
+      session = '',
+      profile = '',
+      notice = '';
+
+  final bool mcp;
+  final String session;
+  final String profile;
+  final String notice;
+  final String call;
+}
+
+/// Hands [NgTasksPaneTarget]s to the pane from outside (the main page owns
+/// it). A target given while no pane is built waits for the next one.
+class NgTasksPaneController extends ChangeNotifier {
+  NgTasksPaneTarget? _target;
+
+  NgTasksPaneTarget? get target => _target;
+
+  void show(NgTasksPaneTarget target) {
+    _target = target;
+    notifyListeners();
+  }
+
+  NgTasksPaneTarget? take() {
+    final target = _target;
+    _target = null;
+    return target;
+  }
+}
+
 class NgTasksPane extends StatefulWidget {
   const NgTasksPane({
     super.key,
     required this.onOpenChat,
     this.onClose,
+    this.controller,
     this.source,
     this.clock,
     this.refreshEvery = tasksRefreshEvery,
@@ -31,6 +83,9 @@ class NgTasksPane extends StatefulWidget {
 
   /// Shown as a close button (the column beside the chat).
   final VoidCallback? onClose;
+
+  /// Tells the pane which tab and item to show (deep links).
+  final NgTasksPaneController? controller;
 
   /// Null reads the connected Hermes' dashboard.
   final NgTasksSource? source;
@@ -60,6 +115,15 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
   Object? _logError;
   double _logAt = 0;
 
+  /// A link's chat / command, waiting for the data that has it.
+  NgTasksPaneTarget? _wantChat;
+  String? _wantCall;
+
+  /// The command to scroll into view once its row is built.
+  String? _scrollCall;
+  final _scrollKey = GlobalKey();
+  final _mcpScroll = ScrollController();
+
   bool _busy = false;
   bool _started = false;
   bool _inSight = true;
@@ -81,6 +145,18 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(widget.refreshEvery, (_) => _tick());
+    widget.controller?.addListener(_onTarget);
+    final target = widget.controller?.take();
+    if (target != null) _apply(target);
+  }
+
+  @override
+  void didUpdateWidget(NgTasksPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+    oldWidget.controller?.removeListener(_onTarget);
+    widget.controller?.addListener(_onTarget);
+    if (widget.controller?.target != null) _onTarget();
   }
 
   @override
@@ -94,6 +170,8 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
   @override
   void dispose() {
     _timer?.cancel();
+    widget.controller?.removeListener(_onTarget);
+    _mcpScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -116,6 +194,119 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
   }
 
   String get _target => _open?.id ?? '';
+
+  void _onTarget() {
+    final target = widget.controller?.take();
+    if (target == null || !mounted) return;
+    setState(() => _apply(target));
+    unawaited(_refresh());
+  }
+
+  /// Shows [target]'s tab; its item at once when the data on hand has it,
+  /// otherwise when the next answer comes.
+  void _apply(NgTasksPaneTarget target) {
+    if (target.mcp) {
+      _tab = 1;
+      _wantCall = target.call.isEmpty ? null : target.call;
+      final log = _log;
+      if (log != null) _resolveCall(log, last: false);
+    } else {
+      _tab = 0;
+      _open = null;
+      _wantChat = target.session.isEmpty ? null : target;
+      final data = _overview;
+      if (data != null) _resolveChat(data, last: false);
+    }
+  }
+
+  /// Opens the wanted chat's detail if [data] has it. [last]: an answer
+  /// asked after the link; a chat it does not have is not waited for.
+  void _resolveChat(TasksOverview data, {required bool last}) {
+    final want = _wantChat;
+    if (want == null) return;
+    TaskChat? found;
+    TaskChat? sameId;
+    for (final chat in data.chats) {
+      if (chat.id != want.session && chat.tip != want.session) continue;
+      sameId ??= chat;
+      if (tasksProfileName(chat.profile) == tasksProfileName(want.profile)) {
+        found = chat;
+        break;
+      }
+    }
+    found ??= sameId;
+    if (found == null && !last) return;
+    _wantChat = null;
+    if (found == null) return;
+    _open = found;
+    final notice = want.notice;
+    if (notice.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ngToast(context, notice);
+      });
+    }
+  }
+
+  /// Opens the wanted command's row (and its group) if [log] has it.
+  void _resolveCall(McpLog log, {required bool last}) {
+    final want = _wantCall;
+    if (want == null) return;
+    final has = log.calls.any((c) => c.id == want);
+    if (!has && !last) return;
+    _wantCall = null;
+    if (!has) return;
+    _openRow = want;
+    for (final g in mcpGroups(log, fold: _fold, nowS: 0)) {
+      if (g.rows.any((r) => r.call.id == want)) _fold[g.key] = true;
+    }
+    _scrollCall = want;
+    _scrollToCall();
+  }
+
+  /// Brings [_scrollCall]'s row into view. The list builds lazily: until the
+  /// row exists, it moves a screen further each frame (bounded).
+  void _scrollToCall([int tries = 0]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _scrollCall == null) return;
+      final row = _scrollKey.currentContext;
+      if (row != null) {
+        _scrollCall = null;
+        unawaited(
+          Scrollable.ensureVisible(
+            row,
+            alignment: 0.1,
+            duration: const Duration(milliseconds: 200),
+          ),
+        );
+        return;
+      }
+      if (tries >= 40 || _tab != 1) {
+        _scrollCall = null;
+        return;
+      }
+      if (!_mcpScroll.hasClients) {
+        // The list is not built yet: try again next frame.
+        _scrollToCall(tries + 1);
+        WidgetsBinding.instance.scheduleFrame();
+        return;
+      }
+      final p = _mcpScroll.position;
+      if (tries == 0 && p.pixels > p.minScrollExtent) {
+        // The row may be above: look from the top.
+        _mcpScroll.jumpTo(p.minScrollExtent);
+        _scrollToCall(1);
+        return;
+      }
+      if (p.pixels >= p.maxScrollExtent) {
+        _scrollCall = null;
+        return;
+      }
+      _mcpScroll.jumpTo(
+        math.min(p.pixels + p.viewportDimension, p.maxScrollExtent),
+      );
+      _scrollToCall(tries + 1);
+    });
+  }
 
   Future<void> _refresh() async {
     if (_busy || !mounted) return;
@@ -140,6 +331,7 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
             _overviewSession = session;
             _overviewAt = _clientS();
             updateFirstSeen(_firstSeen, got.chats, got.now);
+            _resolveChat(got, last: true);
           }
         });
       } else {
@@ -154,7 +346,10 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
         setState(() {
           _log = got;
           _logError = error;
-          if (got != null) _logAt = _clientS();
+          if (got != null) {
+            _logAt = _clientS();
+            _resolveCall(got, last: true);
+          }
         });
       }
     } finally {
@@ -168,12 +363,19 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
 
   void _setTab(int tab) {
     if (tab == _tab) return;
-    setState(() => _tab = tab);
+    setState(() {
+      _tab = tab;
+      _wantChat = null;
+      _wantCall = null;
+    });
     unawaited(_refresh());
   }
 
   void _openCard(TaskChat? chat) {
-    setState(() => _open = chat);
+    setState(() {
+      _open = chat;
+      _wantChat = null;
+    });
     unawaited(_refresh());
   }
 
@@ -540,19 +742,31 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 2, 6, 0),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              TextButton.icon(
-                key: const ValueKey('ng-task-back'),
-                onPressed: () => _openCard(null),
-                icon: const Icon(Icons.arrow_back, size: 18),
-                label: const Text(kTasksBack),
+              Flexible(
+                child: TextButton.icon(
+                  key: const ValueKey('ng-task-back'),
+                  onPressed: () => _openCard(null),
+                  icon: const Icon(Icons.arrow_back, size: 18),
+                  label: const Text(
+                    kTasksBack,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
-              const Spacer(),
-              TextButton(
-                key: const ValueKey('ng-task-open-chat'),
-                onPressed: () =>
-                    _openChat(chat.openId, chat.profile, chat.title),
-                child: const Text(kTasksOpenChat),
+              Flexible(
+                child: TextButton(
+                  key: const ValueKey('ng-task-open-chat'),
+                  onPressed: () =>
+                      _openChat(chat.openId, chat.profile, chat.title),
+                  child: const Text(
+                    kTasksOpenChat,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),
@@ -707,6 +921,7 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
         Expanded(
           child: ListView(
             key: const PageStorageKey('ng-mcp-groups'),
+            controller: _mcpScroll,
             children: [
               for (final g in groups) _group(c, g),
               if (groups.isEmpty) _note(c, kMcpEmpty),
@@ -837,6 +1052,7 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
     final small = NgType.caption.copyWith(color: c.text3);
     final call = row.call;
     return Container(
+      key: _scrollCall == call.id ? _scrollKey : null,
       color: row.state == 'running' ? c.warningSoft : Colors.transparent,
       padding: const EdgeInsets.only(left: 14),
       child: Column(
@@ -969,9 +1185,15 @@ class _NgTasksPaneState extends State<NgTasksPane> with WidgetsBindingObserver {
 
 /// The pane as a page of its own (narrow windows: the sidebar's tile).
 class NgTasksPage extends StatelessWidget {
-  const NgTasksPage({super.key, required this.onOpenChat, this.source});
+  const NgTasksPage({
+    super.key,
+    required this.onOpenChat,
+    this.controller,
+    this.source,
+  });
 
   final NgOpenTaskChat onOpenChat;
+  final NgTasksPaneController? controller;
   final NgTasksSource? source;
 
   @override
@@ -989,6 +1211,7 @@ class NgTasksPage extends StatelessWidget {
       ),
       body: NgTasksPane(
         source: source,
+        controller: controller,
         onOpenChat: (session, profile, title) {
           final opened = onOpenChat(session, profile, title);
           if (opened && context.mounted) Navigator.of(context).maybePop();
