@@ -1,6 +1,5 @@
 // Talking to the agent from the PC page: what the web page may ask, what is
 // said to the chat, and the panel that answers.
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -89,6 +88,7 @@ SavedConnection _conn() => SavedConnection(
   apiKey: '',
   desktopGatewayUrl: 'http://10.0.0.5:9119',
   singleLogin: true,
+  dashboardProxied: true,
   signInMethod: 'none',
 );
 
@@ -246,6 +246,7 @@ void main() {
         voice: FakeVoiceComposerAdapter(initializationSucceeds: false),
       );
       await refused.press();
+      await refused.letGo();
       expect(refused.states, ['denied']);
 
       final failed = _Page(
@@ -554,6 +555,18 @@ void main() {
     send({'do': 'panel'});
     await tester.pump();
     expect(find.byType(NgRemotePcPanel), findsNothing);
+
+    // A question from the agent brings the panel back.
+    chat.request = _ask('clarify', {
+      'question': 'Đổi 8 cột?',
+      'choices': ['Duyệt', 'Không'],
+    });
+    chat.changed();
+    await tester.pump();
+    expect(find.text('Đổi 8 cột?'), findsOneWidget);
+    await tester.tap(find.text('Không'));
+    await tester.pump();
+    expect(chat.done.last, 'answer|[[Không]]');
 
     // Another profile's chat stays closed; this one's opens in the app.
     send({'do': 'open', 'session': 's7', 'profile': 'other'});

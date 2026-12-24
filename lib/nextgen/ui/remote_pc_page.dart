@@ -117,6 +117,8 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   void initState() {
     super.initState();
     if (widget.newChat == null) return;
+    _chat?.addListener(_onChat);
+    _onChat();
     _assist = NgRemotePcAssist(
       read: (path) => _dashboard.remotePcRead(path, check: _checkOpen),
       say: _say,
@@ -126,6 +128,19 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       voice: widget.debugVoice,
     );
     widget.debugAssist?.call(_assist!);
+  }
+
+  NgInputRequest? _waiting;
+
+  /// The agent waits on him: that must be in sight, also for a turn that began
+  /// before he came here.
+  void _onChat() {
+    final request = _chat?.request;
+    if (identical(request, _waiting)) return;
+    _waiting = request;
+    if (request == null || _panel) return;
+    _panel = true;
+    if (_started && mounted) setState(() {});
   }
 
   void _checkOpen() {
@@ -151,6 +166,10 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     _checkOpen();
     final open = _chat;
     final chat = open == null || open.isDisposed ? widget.newChat!() : open;
+    if (!identical(chat, open)) {
+      open?.removeListener(_onChat);
+      chat.addListener(_onChat);
+    }
     setState(() {
       _chat = chat;
       _panel = true;
@@ -190,6 +209,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   @override
   void dispose() {
     _assist?.dispose();
+    _chat?.removeListener(_onChat);
     // Leaves the RustDesk session at once instead of when the view is freed.
     final controller = _controller;
     if (controller != null) {

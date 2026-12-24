@@ -233,7 +233,10 @@ class NgRemotePcAssist {
         if (first && allowed) _talk('ready');
         return;
       }
-      if (!allowed) return _talk('denied');
+      if (!allowed) {
+        _about = null; // letting go has nothing left to do
+        return _talk('denied');
+      }
       _talk('listening');
       await voice.listen(
         localeId: localeId,
@@ -244,9 +247,13 @@ class NgRemotePcAssist {
         },
       );
     } catch (e) {
-      if (press == _press) _talk('error', '$e');
+      if (press != _press) return;
+      _about = null;
+      _talk('error', _reason(e));
     }
   }
+
+  static String _reason(Object e) => e is StateError ? e.message : '$e';
 
   Future<void> _finish(bool send) async {
     final press = _press;
@@ -270,7 +277,7 @@ class NgRemotePcAssist {
       await say(at.said(spoken));
       _talk('sent', spoken);
     } catch (e) {
-      _talk('error', '$e');
+      _talk('error', _reason(e));
     }
   }
 }

@@ -184,7 +184,13 @@
     if (state === 'listening') {
       heard = words;
       if (held) say(heard || 'Đang nghe…', hint());
-    } else if (state === 'sending') say(words, 'Đang gửi…');
+      return;
+    }
+    if ((state === 'denied' || state === 'error') && held) {
+      held.node.classList.remove('on'); // letting go must not write over the reason
+      held = null;
+    }
+    if (state === 'sending') say(words, 'Đang gửi…');
     else if (state === 'sent') say(words, 'Đã gửi cho agent', 1800);
     else if (state === 'empty') say('Không nghe rõ', 'Giữ nút rồi nói lại', 2500);
     else if (state === 'ready') say('Micro đã sẵn sàng', 'Giữ nút để nói', 2500);
