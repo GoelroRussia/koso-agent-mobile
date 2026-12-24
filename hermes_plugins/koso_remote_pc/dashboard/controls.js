@@ -816,6 +816,18 @@
     return original(...args);
   });
 
+  // RustDesk reads the clipboard after every click. iPadOS answers with a "Paste" bubble, which
+  // also swallows the next tap. Text still goes to the PC with the keyboard's own Paste.
+  const clip = navigator.clipboard;
+  for (const name of clip ? ['read', 'readText'] : []) {
+    const original = clip[name];
+    if (typeof original !== 'function') continue;
+    Object.defineProperty(clip, name, {
+      configurable: true,
+      value: () => (shown ? Promise.reject(new Error('off while the PC controls show')) : original.call(clip)),
+    });
+  }
+
   const box = (d) => ({
     x: Number(d.x) || 0, y: Number(d.y) || 0, width: Number(d.width) || 1, height: Number(d.height) || 1,
     embedded: Number(d.cursor_embedded) === 1 || d.cursor_embedded === true || d.cursor_embedded === 'true',
