@@ -74,9 +74,14 @@ class _FakeProjectsGateway extends NextGenGateway {
 
   final _wsFake = _FakeWs();
 
+  NgConnectionPhase _phase = NgConnectionPhase.connected;
+  set phase(NgConnectionPhase value) {
+    _phase = value;
+    notifyListeners();
+  }
+
   @override
-  NgConnectionState get state =>
-      const NgConnectionState(NgConnectionPhase.connected);
+  NgConnectionState get state => NgConnectionState(_phase);
 
   @override
   Future<WsClient> connected({
@@ -650,6 +655,48 @@ void main() {
     await _settle(tester);
     expect(h.model.group, SessionGroup.standard);
     expect(find.text('ALPHA'), findsNothing);
+
+    await h.dispose(tester);
+  });
+
+  testWidgets('a list refresh asks for no connection; grouping catches up', (
+    tester,
+  ) async {
+    var treeCalls = 0;
+    final h = await _pumpSidebar(
+      tester,
+      rows: [_row('s1', 'First chat')],
+      onCall: (method, _) async {
+        if (method != 'projects.tree') return const <String, dynamic>{};
+        treeCalls++;
+        return {
+          'projects': [
+            {
+              'id': 'p-alpha',
+              'label': 'Alpha',
+              'sessionIds': ['s1'],
+            },
+          ],
+          'scoped_session_ids': ['s1'],
+        };
+      },
+    );
+    h.gateway.phase = NgConnectionPhase.reconnecting;
+    await h.model.refresh();
+    await h.model.refresh();
+    await _settle(tester);
+    expect(treeCalls, 0);
+    expect(find.text('First chat'), findsOneWidget);
+
+    h.gateway.phase = NgConnectionPhase.connected;
+    await _settle(tester);
+    expect(treeCalls, 1);
+    expect(find.text('ALPHA'), findsOneWidget);
+
+    // Later gateway news does not read it again.
+    h.gateway.phase = NgConnectionPhase.connected;
+    await _settle(tester);
+    expect(treeCalls, 1);
 
     await h.dispose(tester);
   });

@@ -10,6 +10,7 @@ import 'package:hermes_android/core/screens/bots_screen.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/connection_mutation_barrier.dart';
 import 'package:hermes_android/core/services/remote_workspace.dart';
+import 'package:hermes_android/core/services/ws_client.dart';
 import 'package:hermes_android/core/settings/settings_browser.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 import 'package:hermes_android/nextgen/data/nextgen_gateway.dart';
@@ -91,6 +92,9 @@ class _SidebarTestGateway extends NextGenGateway {
     if (method == 'session.active_list') {
       activityReads++;
       return {'sessions': activeRows};
+    }
+    if (method == 'projects.tree') {
+      throw JsonRpcError(method, 'Method not found', code: -32601);
     }
     return super.call(method, params, timeout: timeout);
   }

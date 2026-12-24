@@ -35,6 +35,7 @@ import '../../core/widgets/copy_session_id.dart';
 import '../../core/widgets/new_chat_sheet.dart' show ProjectPickerSheet;
 import '../../core/widgets/server_profile_sheet.dart';
 import '../../core/widgets/session_organisation.dart';
+import '../data/nextgen_gateway.dart';
 import '../data/routines_inbox.dart';
 import '../data/chat_controller.dart' show NgInputRequest, NgRequestKind;
 import '../data/seen_chats.dart';
@@ -168,7 +169,7 @@ class NgSessionsModel extends ChangeNotifier {
     _serverOffset = 0;
     hasMore = false;
     _listen();
-    if (group == SessionGroup.project) unawaited(loadProjectsOverview());
+    _refreshGrouping();
   }
 
   List<Session> sessions = [];
@@ -335,6 +336,30 @@ class NgSessionsModel extends ChangeNotifier {
     }
   }
 
+  /// Reads the project tree for the grouping on screen, but only over a live
+  /// connection: asking for one here would restart the socket on every refresh
+  /// of the list. [_onGatewayChanged] catches up once it is back.
+  void _refreshGrouping() {
+    if (group != SessionGroup.project) return;
+    if (scope.gateway.state.phase == NgConnectionPhase.connected) {
+      unawaited(loadProjectsOverview(refresh: true));
+    } else {
+      _projectsOverviewStale = true;
+    }
+  }
+
+  NextGenGateway? _watched;
+  void _onGatewayChanged() {
+    if (_disposed || paused || !_projectsOverviewStale) return;
+    if (group != SessionGroup.project ||
+        scope.gateway.state.phase != NgConnectionPhase.connected) {
+      return;
+    }
+    // Once per connection: a failed read waits for the next list refresh.
+    _projectsOverviewStale = false;
+    unawaited(loadProjectsOverview(refresh: true));
+  }
+
   /// When true (app backgrounded), socket-driven refreshes are suppressed.
   bool paused = false;
 
@@ -345,6 +370,8 @@ class NgSessionsModel extends ChangeNotifier {
   /// read the list again so new progress shows as unread. Throttled to avoid
   /// 1 Hz HTTP churn while multiple chats stream.
   void _listen() {
+    _watched?.removeListener(_onGatewayChanged);
+    _watched = scope.gateway..addListener(_onGatewayChanged);
     _changes?.cancel();
     _changes = scope.gateway.events.listen((event) {
       if (event.type == 'projects.changed') {
@@ -562,9 +589,7 @@ class NgSessionsModel extends ChangeNotifier {
         _serverOffset = 0;
         hasMore = false;
       } else {
-        if (group == SessionGroup.project) {
-          unawaited(loadProjectsOverview(refresh: true));
-        }
+        _refreshGrouping();
         // A profile-local read preserves the gateway's Show subagents choice
         // even on servers that ignore exclude_sources. Never write config.
         if (!browsingCrons) {
@@ -734,6 +759,7 @@ class NgSessionsModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _watched?.removeListener(_onGatewayChanged);
     sessionSourceFilterChanges.removeListener(_onSourceFilterChanged);
     _unreadWriteGenerations.clear();
     _unreadWrites.clear();
