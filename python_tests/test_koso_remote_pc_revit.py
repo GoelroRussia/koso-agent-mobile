@@ -1,5 +1,7 @@
 """koso_remote_pc: Revit steps with pictures, the current selection, and their routes. No Revit is needed."""
 import importlib.util
+import io
+import json
 import os
 import sqlite3
 import sys
@@ -21,7 +23,7 @@ def load(name):
     return module
 
 
-steps, pick = load("revit_steps"), load("revit_pick")
+steps, pick, screen = load("revit_steps"), load("revit_pick"), load("revit_screen")
 
 
 class Journal:
@@ -41,16 +43,16 @@ class Journal:
         finally:
             con.close()
 
-    def begin(self, *, write=1, app="Revit", port=8080):
+    def begin(self, *, write=1, app="Revit", port=8080, params=""):
         now = time.time()
-        return self.run("INSERT INTO calls (at, app, cmd, write, port, deadline) VALUES (?,?,?,?,?,?)",
-                        (now, app, "send_code_to_revit", write, port, now + 100))
+        return self.run("INSERT INTO calls (at, app, cmd, write, port, deadline, params) VALUES (?,?,?,?,?,?,?)",
+                        (now, app, "send_code_to_revit", write, port, now + 100, params))
 
-    def finish(self, rid, ok=1):
-        self.run("UPDATE calls SET ok = ?, ms = 5 WHERE id = ?", (ok, rid))
+    def finish(self, rid, ok=1, note=""):
+        self.run("UPDATE calls SET ok = ?, ms = 5, note = ? WHERE id = ?", (ok, note, rid))
 
 
-class RecorderTest(unittest.TestCase):
+class RecorderCase(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -58,7 +60,7 @@ class RecorderTest(unittest.TestCase):
         self.journal = Journal(self.root / "log.db")
         self.now, self.picture, self.asked = 0.0, b"idle", []
         self.shots = steps.Shots(self.root / "shots")
-        self.rec = steps.Recorder(self.root / "log.db", self.shots, self.grab, clock=lambda: self.now)
+        self.rec = steps.Recorder(self.root / "log.db", self.shots, self.grab, Path.read_bytes, clock=lambda: self.now)
         self.rec.tick()
 
     def grab(self, port):
@@ -77,6 +79,8 @@ class RecorderTest(unittest.TestCase):
             at.close()
         return path.read_bytes() if path.is_file() else None
 
+
+class RecorderTest(RecorderCase):
     def test_a_write_gets_a_picture_before_and_after(self):
         rid = self.journal.begin()
         self.picture = b"old"
@@ -121,7 +125,7 @@ class RecorderTest(unittest.TestCase):
         self.journal.begin(write=0)
         self.journal.begin(app="CAD")
         self.tick()
-        late = steps.Recorder(self.root / "log.db", self.shots, self.grab, clock=lambda: self.now)
+        late = steps.Recorder(self.root / "log.db", self.shots, self.grab, Path.read_bytes, clock=lambda: self.now)
         late.tick()
         late.tick()
         self.assertEqual(self.asked, [])
@@ -158,6 +162,120 @@ class RecorderTest(unittest.TestCase):
             os.utime(shots.path(i, 100.0 + i, "before"), (i, i))
             shots.trim()
         self.assertEqual(sorted(p.name for p in (self.root / "few").iterdir()), ["3-103-before.jpg", "4-104-before.jpg"])
+
+
+@unittest.skipUnless(os.name == "nt", "paths of a Revit PC")
+class ExportTest(RecorderCase):
+    """A command that exports views is about those pictures, not about Revit's window."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = self.root / "agent" / "bản vẽ"
+        self.out.mkdir(parents=True)
+        self.old = time.time() - 60
+        self.write("old.png", self.old)
+
+    def write(self, name, when):
+        (self.out / name).write_bytes(name.encode())
+        os.utime(self.out / name, (when, when))
+
+    def began(self, rid):
+        con = sqlite3.connect(self.root / "log.db")
+        try:
+            return con.execute("SELECT at FROM calls WHERE id=?", (rid,)).fetchone()[0]
+        finally:
+            con.close()
+
+    def run_one(self, names, note="", params="", **how):
+        rid = self.journal.begin(params=params, **how)
+        self.tick()
+        for i, name in enumerate(names):
+            self.write(name, self.began(rid) + i / 5000)
+        self.journal.finish(rid, note=note)
+        self.tick()
+        return self.shots.exported(rid, self.began(rid))
+
+    def as_journaled(self, *names):
+        """An answer as koso-bim writes it down: a JSON string, cut after 300 characters."""
+        text = json.dumps("### CBIMG ###\r\n" + "\r\n".join(str(self.out / n) for n in names), ensure_ascii=False)
+        return text if len(text) <= 300 else text[:300] + "…"
+
+    def test_its_pictures_are_kept_in_order(self):
+        got = self.run_one(["cb_sus - 3D View 2.png", "cb_tile - 3D View 1.png", "notes.txt"], self.as_journaled("cb_sus - 3D View 2.png"))
+        self.assertEqual([(e.title, e.of, e.path.read_bytes()) for e in got],
+                         [("cb_sus - 3D View 2", 2, b"cb_sus - 3D View 2.png"), ("cb_tile - 3D View 1", 2, b"cb_tile - 3D View 1.png")])
+
+    def test_wherever_the_note_was_cut(self):
+        whole = json.dumps(f"xong\r\n{self.out / 'a.png'}\r\n{self.out / 'b.png'}", ensure_ascii=False)
+        start = whole.index("a.png")
+        for end in range(start, len(whole)):
+            text = whole[:end] + "…"
+            self.assertIn(self.out, {p.parent for p in steps.exported(self.old, 0, steps.plain(text))}, text[-30:])
+
+    def test_a_folder_only_the_code_names(self):
+        escaped, verbatim = str(self.out / "cb").replace("\\", "\\\\"), str(self.out)
+        for params in (f'o.FilePath = "{escaped}";', f'var dir = @"{verbatim}"; o.FilePath = dir + "/cb";', f"dir = '{self.out.as_posix()}/cb'"):
+            self.assertEqual([e.title for e in self.run_one(["cb.png"], note='"3 views"', params=params)], ["cb"], params)
+
+    def test_a_command_that_only_reads_keeps_them_too(self):
+        self.assertEqual(len(self.run_one(["plan.png"], self.as_journaled("plan.png"), write=0)), 1)
+        self.assertEqual(self.asked, [])  # but no picture of Revit's window
+
+    def test_what_it_only_names_is_not_its_work(self):
+        self.assertEqual(self.run_one([], self.as_journaled("old.png")), [])
+
+    def test_many_are_cut_and_counted(self):
+        got = self.run_one([f"{i:02}.png" for i in range(steps.MOST + 3)], self.as_journaled("00.png"))
+        self.assertEqual((len(got), got[0].title, got[-1].title, got[0].of), (steps.MOST, "00", f"{steps.MOST - 1:02}", steps.MOST + 3))
+
+    def test_an_unreadable_one_does_not_cost_the_others(self):
+        def shrink(path):
+            if path.stem == "bad":
+                raise OSError("not a picture")
+            return path.read_bytes()
+
+        self.rec.shrink = shrink
+        self.assertEqual([e.title for e in self.run_one(["bad.png", "good.png"], self.as_journaled("bad.png"))], ["good"])
+
+
+class PlainTest(unittest.TestCase):
+    def test_notes(self):
+        for note, text in (('"a\\r\\nC:\\\\x"', "a\r\nC:\\x"), ('"a\\', '"a\\'), ("8/8", "8/8"), ("", ""), ('"cắt\\u00…', "cắt…"), ('"cắt \\ud83d…', "cắt ?…"),
+                           ('{"a": 1}', '{"a": 1}')):
+            self.assertEqual(steps.plain(note), text, note)
+
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+
+@unittest.skipIf(Image is None, "Pillow is not installed")
+class ShrinkTest(unittest.TestCase):
+    def shrink(self, picture):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "x.png"
+            picture.save(file)
+            return Image.open(io.BytesIO(screen.shrink(file)))
+
+    def test_an_empty_margin_goes(self):
+        sheet = Image.new("RGB", (1800, 1400), "white")
+        sheet.paste("black", (200, 1000, 600, 1200))
+        got = self.shrink(sheet)
+        self.assertLess(got.width, 500)
+        self.assertGreater(got.width, 400)  # a little air stays
+        self.assertLess(sum(got.getpixel((got.width // 2, got.height // 2))), 60)
+
+    def test_a_clear_background_is_white(self):
+        sheet = Image.new("RGBA", (400, 300), (0, 0, 0, 0))
+        sheet.paste((0, 0, 0, 255), (150, 100, 250, 200))
+        self.assertGreater(sum(self.shrink(sheet).getpixel((1, 1))), 740)
+
+    def test_a_blank_and_a_big_one(self):
+        self.assertEqual(self.shrink(Image.new("RGB", (300, 200), "white")).size, (300, 200))
+        big = self.shrink(Image.effect_noise((4000, 3000), 90).convert("RGB"))
+        self.assertTrue(big.width <= screen.MAX_SIZE[0] and big.height <= screen.MAX_SIZE[1], big.size)
 
 
 class SelectionTest(unittest.TestCase):
@@ -256,6 +374,19 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual([(s["id"], s["before"], s["after"]) for s in got], [(5, False, True)])
         self.assertEqual((got[0]["label"], got[0]["file"], got[0]["session"]), ("Đổi 8 cột", "Tower", "s1"))
         self.assertEqual([s["id"] for s in self.client.get("/steps?all=1").json()["steps"]], [5, 4])
+
+    def test_exported_pictures(self):
+        self.rows[1]["note"] = '"a\\r\\nb"'
+        self.shots.save(4, 990.0, "out1-14-cb - 3D-View 1", b"\xff\xd8jpeg")
+        self.shots.save(4, 990.0, "out10-14-last", b"x")
+        self.shots.save(4, 990.0, "out2-14-sàn", b"x")
+        got = self.client.get("/steps").json()["steps"]
+        self.assertEqual([(s["id"], s["exported"], s["made"]) for s in got], [(5, [], 0), (4, ["cb - 3D-View 1", "sàn", "last"], 14)])  # a read, but shown
+        self.assertEqual(got[1]["note"], "a\r\nb")
+        self.assertEqual(self.client.get("/steps/4/out1").json()["jpeg"], "/9hqcGVn")
+        for path in ("/steps/4/out0", "/steps/4/out4", "/steps/5/out1", "/steps/4/outx", "/steps/77/out1", "/steps/4/out-1"):
+            self.assertIn(self.client.get(path).status_code, (404, 422), path)
+        self.assertIn("out2-14-sàn.jpg", self.client.get("/steps/4/brief").json()["text"])
 
     def test_a_picture_and_its_absence(self):
         self.shots.save(5, 1000.5, "after", b"\xff\xd8jpeg")

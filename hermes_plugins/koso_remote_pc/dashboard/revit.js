@@ -71,11 +71,16 @@
   #cut{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#1c84ff;pointer-events:none}
   #cut i{position:absolute;left:-20px;top:45%;width:44px;height:44px;border-radius:50%;background:#1c84ff;color:#fff;font-style:normal;
     text-align:center;line-height:42px}
+  #shots.made #tagNew{box-sizing:border-box;max-width:calc(100% - min(330px,60vw) - 36px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #tabs{display:flex;align-items:center;gap:8px;padding:8px 10px 0;overflow-x:auto;background:#fff;touch-action:pan-x;flex:none;font-weight:400}
+  #tabs:empty{display:none}
+  #replay #tabs button{flex:none;max-width:300px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;touch-action:pan-x;border:2px solid transparent}
+  #replay #tabs button.on{border-color:#1c84ff;background:#e8f2ff} #tabs span{flex:none;color:#5b6b7a}
   #none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;font-weight:400}
   #about{position:absolute;right:12px;top:12px;width:min(330px,60vw);max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;
     box-sizing:border-box;border-radius:16px;background:rgba(255,255,255,.96);box-shadow:0 3px 16px rgba(0,0,0,.3);font-weight:400;touch-action:pan-y}
   #about b{display:block;font-size:15px} #about small{display:block;color:#5b6b7a;margin:4px 0} #about.bad b{color:#cf2d56}
-  #about p{margin:6px 0;overflow-wrap:anywhere;max-height:7.5em;overflow:hidden} #about div{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  #about p{margin:6px 0;white-space:pre-line;overflow-wrap:anywhere;max-height:7.5em;overflow:hidden} #about div{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   #line{display:flex;gap:8px;padding:10px;overflow-x:auto;background:#fff;touch-action:pan-x;-webkit-overflow-scrolling:touch;flex:none}
   #replay #line button{flex:0 0 168px;height:124px;padding:5px;text-align:left;font-weight:400;font-size:12px;background:#f4f7fa;
     border:2px solid #d8dfe6;overflow:hidden;touch-action:pan-x;display:flex;flex-direction:column;gap:4px}
@@ -97,7 +102,7 @@
     <div id="shots"><div id="none"></div><img id="old" alt=""><img id="new" alt=""><div id="cut"><i>⇔</i></div>
       <span class="tag" id="tagOld" style="left:12px">Trước</span><span class="tag" id="tagNew" style="left:0">Sau</span>
       <div id="about"><b></b><small></small><p></p><div><button id="open">Mở chat</button><button id="fix">Giữ để bảo sửa</button></div></div></div>
-    <div id="line"></div>`);
+    <div id="tabs"></div><div id="line"></div>`);
   doc.body.append(above, replay);
   const $ = (id) => doc.getElementById(id);
   const show = (node, on) => (node.style.display = on ? '' : 'none');
@@ -271,9 +276,9 @@
   let current = null;
   let all = false;
   const pictures = new Map();
-  /** A picture as a data URL, or null. The last few stay. */
+  /** A picture as a data URL, or null: Revit's window `before` or `after`, or `out1`.. which the command exported. The last few stay. */
   function picture(step, which, small = false) {
-    if (!step[which]) return Promise.resolve(null);
+    if (!which.startsWith('out') && !step[which]) return Promise.resolve(null);
     const name = `${step.id}/${which}${small ? '?small=1' : ''}`;
     if (!pictures.has(name)) {
       pictures.set(name, get(`steps/${name}`).then((r) => `data:image/jpeg;base64,${r.jpeg}`, () => {
@@ -298,7 +303,7 @@
     $('tagNew').style.left = both() ? `calc(${cut}% + 12px)` : '12px';
   }
   const both = () => Boolean($('old').src && $('new').src);
-  async function pick(step) {
+  function pick(step) {
     current = step;
     const bad = step.state === 'error';
     const [title, meta, note] = $('about').children;
@@ -310,23 +315,55 @@
     show($('open'), Boolean(step.session));
     for (const b of $('line').children) b.classList.toggle('on', b.dataset.id === String(step.id));
     $('line').querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-    text($('none'), step.before || step.after ? 'Đang tải ảnh…' : 'Bước này không có ảnh: Revit đang thu nhỏ, hoặc lệnh chạy trước khi bật ghi ảnh.');
-    const [before, after] = await Promise.all([picture(step, 'before'), picture(step, 'after')]);
-    if (current !== step) return;
+    // What it exported is what it was about; Revit's window often shows something else then.
+    const tabs = step.exported.map((title, i) => [i + 1, title]);
+    if (step.before || step.after) tabs.push([0, 'Cửa sổ Revit']);
+    $('tabs').replaceChildren(...(tabs.length > 1 ? tabs : []).map(([n, title]) => {
+      const b = text(el('button'), title);
+      b.dataset.n = n;
+      b.addEventListener('click', () => view(n));
+      return b;
+    }));
+    const rest = step.made - step.exported.length;
+    if (rest > 0) $('tabs').append(text(el('span'), `và ${rest} ảnh nữa trên PC`));
+    view(step.exported.length ? 1 : 0);
+  }
+  let viewed = 0;
+  /** The nth picture the command exported, or 0: Revit's window before and after it. */
+  async function view(n) {
+    const step = current;
+    viewed = n;
+    for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.n === String(n));
+    const any = n || step.before || step.after;
+    text($('none'), any ? 'Đang tải ảnh…' : step.write ? 'Bước này không có ảnh: Revit đang thu nhỏ, hoặc lệnh chạy trước khi bật ghi ảnh.'
+      : 'Lệnh này chỉ đọc nên không chụp cửa sổ Revit.');
+    const [before, after] = await Promise.all(n ? [null, picture(step, `out${n}`)] : [picture(step, 'before'), picture(step, 'after')]);
+    if (current !== step || viewed !== n) return;
     for (const [id, src] of [['old', before], ['new', after]]) {
       src ? ($(id).src = src) : $(id).removeAttribute('src');
       show($(id), src);
     }
-    if (!before && !after && (step.before || step.after)) text($('none'), 'Không tải được ảnh.');
+    if (!before && !after && any) text($('none'), 'Không tải được ảnh.');
     show($('none'), !before && !after);
     show($('cut'), both());
     show($('tagOld'), before);
     show($('tagNew'), after);
-    text($('tagNew'), before && before === after ? 'Sau · giống hệt ảnh trước' : 'Sau');
+    text($('tagNew'), n ? step.exported[n - 1] : before && before === after ? 'Sau · giống hệt ảnh trước' : 'Sau');
     setCut(50);
+    clear();
   }
+  /** An exported picture is there to be checked, so the card must not lie on it. */
+  function clear() {
+    const { offsetWidth: w, offsetHeight: h } = $('about');
+    const [box, made] = [$('shots'), viewed > 0];
+    const beside = box.clientWidth > box.clientHeight;
+    box.classList.toggle('made', made);
+    Object.assign($('new').style, { width: made && beside ? `calc(100% - ${w + 24}px)` : '', top: made && !beside ? `${h + 24}px` : '',
+      height: made && !beside ? `calc(100% - ${h + 24}px)` : '' });
+  }
+  doc.defaultView.addEventListener('resize', clear);
   async function load() {
-    text($('filter'), all ? 'Tất cả lệnh' : 'Chỉ lệnh sửa');
+    text($('filter'), all ? 'Tất cả lệnh' : 'Sửa + xuất ảnh');
     text($('head'), 'Đang tải…');
     try {
       list = (await get(`steps?limit=80${all ? '&all=1' : ''}`)).steps.reverse();
@@ -352,7 +389,7 @@
   }
   function empty(words = '') {
     current = null;
-    $('line').replaceChildren();
+    for (const id of ['line', 'tabs']) $(id).replaceChildren();
     for (const id of ['old', 'new', 'cut', 'tagOld', 'tagNew', 'about']) show($(id), false);
     for (const id of ['old', 'new']) $(id).removeAttribute('src');
     show($('none'), true);
@@ -366,7 +403,7 @@
         if (!isIntersecting) continue;
         seen.unobserve(target);
         const step = list.find((s) => String(s.id) === target.dataset.id);
-        if (step) picture(step, step.after ? 'after' : 'before', true).then((src) => src && (target.children[0].style.backgroundImage = `url(${src})`));
+        if (step) picture(step, step.exported.length ? 'out1' : step.after ? 'after' : 'before', true).then((src) => src && (target.children[0].style.backgroundImage = `url(${src})`));
       }
     }, { root: line, rootMargin: '0px 200px' });
     for (const b of line.children) seen.observe(b);

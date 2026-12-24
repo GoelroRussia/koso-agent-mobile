@@ -5,7 +5,7 @@
 **Goals**
 - A chip shows what is selected in the Revit on top. Hold "Giữ để nói", speak, let go: the words go to the chat he came from (or a new one) with the file, the port and the element ids. Slide up to cancel.
 - The reply streams in a panel beside the picture (above it when the iPad is upright), never over it: on iOS a touch on something above a web view can reach the page too (flutter#179916), and here that is a click on the PC. The panel's native part cannot be added to the upstream app, so `pointer_interceptor` is no option; approvals and the agent's questions are answered there. Holding the button while the agent asks one question answers it; a question that comes while he speaks is not answered by those words.
-- "Tua lại": every command an agent sent to Revit, from any chat or profile, with a picture before and after, a divider to compare, and "hold to ask for a fix" that names the step and both pictures.
+- "Tua lại": every command an agent sent to Revit, from any chat or profile, with a picture before and after, a divider to compare, and "hold to ask for a fix" that names the step and both pictures. A command that exports views (often from a temporary view it undoes) shows those pictures first and Revit's window as the last tab: the window then shows something else. Such commands are listed even when they only read.
 
 **Non-goals.** Drawing on the picture, a list of element parameters in the chip, pictures of a minimised Revit, undo.
 
@@ -21,4 +21,4 @@
 
 **Asking before a change.** Because of the last point the question is the agent's own (`clarify`, "Duyệt" / "Không"), required by the rules sent with every request. That is an instruction, not a lock: agents mostly reach Revit from scripts, which a look at the command cannot recognise. A lock belongs in koso's `revit_mcp.call()`, which every script passes through.
 
-**Limits kept.** 600 newest pictures (about 120 MB) in `<KO.SO home>/.koso-pc-steps`; one process records at a time (a named mutex). After a busy answer Revit is left alone for 10 s.
+**Limits kept.** 600 newest pictures (about 120 MB) in `<KO.SO home>/.koso-pc-steps`; one process records at a time (a named mutex). After a busy answer Revit is left alone for 10 s. Exported pictures are the files that appeared, while the command ran, in a folder its answer or its code names; the first 12 are copied without their empty margin, because agents export into a scratch folder that is emptied after a day.

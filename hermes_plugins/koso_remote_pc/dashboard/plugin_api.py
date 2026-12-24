@@ -6,8 +6,9 @@
 ``GET /api/plugins/koso_remote_pc/controls`` gives ``controls.js`` and ``revit.js``, which the app runs over
 RustDesk's web client. They are read on every request, so a change here needs no new app and no restart.
 
-``GET /selection``: what is selected in the Revit on top. ``GET /steps``, ``/steps/<id>/before|after|brief``: the
-commands agents sent to Revit, with the pictures `revit_steps` took around them. Every GET only reads.
+``GET /selection``: what is selected in the Revit on top. ``GET /steps``, ``/steps/<id>/before|after|out<n>|brief``: the
+commands agents sent to Revit, with the pictures `revit_steps` took around them and those they exported. Every GET
+only reads.
 ``POST /bind`` ties a chat to one Revit.
 """
 
@@ -161,10 +162,12 @@ async def list_steps(limit: int = Query(60, ge=1, le=200), everything: bool = Qu
     def read() -> list[dict]:
         shots = _shots()
         there = shots.names()
-        rows = [r for r in _rows(1000) if r["app"] == "Revit" and (everything or r["write"])][:limit]
+        rows = [(r, shots.exported(r["id"], r["at"], there)) for r in _rows(1000) if r["app"] == "Revit"]
+        rows = [(r, made) for r, made in rows if everything or r["write"] or made][:limit]
         return [{"id": r["id"], "at": r["at"], "label": r["label"], "file": r["title"], "year": r["year"], "ms": r["ms"], "state": r["state"],
-                 "note": r["note"], "write": r["write"], "session": r["session"], "profile": r["profile"],
-                 **{which: shots.path(r["id"], r["at"], which).name in there for which in steps.WHICH}} for r in rows]
+                 "note": steps.plain(r["note"]), "write": r["write"], "session": r["session"], "profile": r["profile"],
+                 **{which: shots.path(r["id"], r["at"], which).name in there for which in steps.WHICH},
+                 "exported": [e.title for e in made], "made": made[0].of if made else 0} for r, made in rows]
 
     return {"api": API_VERSION, "steps": await asyncio.to_thread(read)}
 
@@ -176,10 +179,11 @@ async def step_brief(step_id: int) -> dict[str, Any]:
         r, shots = _step(step_id), _shots()
         lines = [f"Bước cần xem lại: một lệnh đã gửi vào Revit {r['year']} lúc {time.strftime('%H:%M:%S %d/%m', time.localtime(r['at']))}.",
                  f"- Việc: {r['label']}", f"- File: {r['title'] or 'không rõ'} (cổng MCP {r['port'] or 'không rõ'})",
-                 f"- Kết quả: {r['state']}. {r['note']}".rstrip(), f"- Lệnh: {r['cmd']} {r['action']}".rstrip()]
+                 f"- Kết quả: {r['state']}. {steps.plain(r['note'])}".rstrip(), f"- Lệnh: {r['cmd']} {r['action']}".rstrip()]
         if r["params"]:
             lines.append(f"- Tham số (có thể bị cắt): {r['params']}")
-        for which, name in zip(steps.WHICH, ("Ảnh trước", "Ảnh sau")):
+        lines += [f"- Ảnh lệnh đã xuất: {e.path}" for e in shots.exported(r["id"], r["at"])]
+        for which, name in zip(steps.WHICH, ("Ảnh Revit trước", "Ảnh Revit sau")):
             path = shots.path(r["id"], r["at"], which)
             if path.is_file():
                 lines.append(f"- {name}: {path}")
@@ -188,17 +192,30 @@ async def step_brief(step_id: int) -> dict[str, Any]:
     return {"api": API_VERSION, **await asyncio.to_thread(read)}
 
 
+def _jpeg(path: Path, small: bool) -> dict[str, Any]:
+    try:
+        picture = path.read_bytes()
+    except OSError as error:
+        raise HTTPException(status_code=404, detail="no picture") from error
+    return {"api": API_VERSION, "jpeg": base64.b64encode(_small(picture) if small else picture).decode("ascii")}
+
+
+@router.get("/steps/{step_id}/out{n}")
+async def step_export(step_id: int, n: int, small: bool = False) -> dict[str, Any]:
+    """The nth picture the command exported itself."""
+    def read() -> dict[str, Any]:
+        made = _shots().exported(step_id, _step(step_id)["at"])
+        if not 1 <= n <= len(made):
+            raise HTTPException(status_code=404, detail="no picture")
+        return _jpeg(made[n - 1].path, small)
+
+    return await asyncio.to_thread(read)
+
+
 @router.get("/steps/{step_id}/{which}")
 async def step_picture(step_id: int, which: Literal["before", "after"], small: bool = False) -> dict[str, Any]:
-    def read() -> str:
-        try:
-            picture = _shots().path(step_id, _step(step_id)["at"], which).read_bytes()
-        except OSError as error:
-            raise HTTPException(status_code=404, detail="no picture") from error
-        return base64.b64encode(_small(picture) if small else picture).decode("ascii")
-
-    return {"api": API_VERSION, "jpeg": await asyncio.to_thread(read)}
+    return await asyncio.to_thread(lambda: _jpeg(_shots().path(step_id, _step(step_id)["at"], which), small))
 
 
 if sys.platform == "win32" and not os.environ.get("KOSO_PC_NO_RECORDER"):
-    threading.Thread(target=steps.watch, args=(_root(), _shots(), screen.grab_port), name="koso-pc-steps", daemon=True).start()
+    threading.Thread(target=steps.watch, args=(_root(), _shots(), screen.grab_port, screen.shrink), name="koso-pc-steps", daemon=True).start()

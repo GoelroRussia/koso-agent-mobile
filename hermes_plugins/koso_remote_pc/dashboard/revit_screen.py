@@ -184,6 +184,25 @@ def grab(hwnd: int) -> Optional[bytes]:
     return out.getvalue()
 
 
+def shrink(path) -> bytes:
+    """A picture file as such a JPEG, without its empty margin: Revit puts a small view on a big white sheet."""
+    from PIL import Image, ImageChops  # noqa: PLC0415
+
+    with Image.open(path) as file:
+        picture = file.convert("RGBA")
+    sheet = Image.new("RGB", picture.size, "white")
+    sheet.paste(picture, mask=picture.getchannel("A"))
+    plain = Image.new("RGB", sheet.size, sheet.getpixel((0, 0)))
+    drawn = ImageChops.difference(sheet, plain).convert("L").point(lambda v: 255 * (v > 12)).getbbox()
+    if drawn:
+        air = max(sheet.size) // 60
+        sheet = sheet.crop((max(drawn[0] - air, 0), max(drawn[1] - air, 0), min(drawn[2] + air, sheet.width), min(drawn[3] + air, sheet.height)))
+    sheet.thumbnail(MAX_SIZE)
+    out = io.BytesIO()
+    sheet.save(out, "JPEG", quality=85)  # thin lines
+    return out.getvalue()
+
+
 def grab_port(port: Optional[int]) -> Optional[bytes]:
     """The Revit behind an MCP port; without a port, the only Revit there is."""
     found = windows()
