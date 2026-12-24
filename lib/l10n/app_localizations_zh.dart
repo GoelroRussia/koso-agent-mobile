@@ -22279,6 +22279,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get ng_remote_pc_no_rustdesk =>
       '这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -44556,6 +44559,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get ng_remote_pc_no_rustdesk =>
       '这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -66846,4 +66852,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get ng_remote_pc_no_rustdesk =>
       '這台電腦未安裝 RustDesk，或尚無 ID。請在電腦上安裝並開啟 RustDesk，然後重試。';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }

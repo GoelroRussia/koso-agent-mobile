@@ -1429,6 +1429,14 @@ void main() {
         await _settle(tester);
         expect(destinations.last, NgDestination.remotePc);
 
+        // "Công việc" is fixed too, under the grid.
+        final tasks = find.byKey(const ValueKey('ng-sidebar-tasks'));
+        expect(find.text('Công việc'), findsOneWidget);
+        await tester.ensureVisible(tasks);
+        await tester.tap(tasks);
+        await _settle(tester);
+        expect(destinations.last, NgDestination.tasks);
+
         // More, Settings and PC are fixed: not shortcut tiles, no picker.
         expect(
           find.byKey(const ValueKey('ng-sidebar-shortcut-5')),

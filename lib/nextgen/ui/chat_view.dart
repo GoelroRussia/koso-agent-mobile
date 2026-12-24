@@ -233,6 +233,8 @@ class NgChatView extends StatefulWidget {
     this.onOpenSessionId,
     this.onResume,
     this.onOpenCommandPalette,
+    this.onToggleTasks,
+    this.tasksOpen = false,
     this.readAloudFactory,
     this.wakeController,
     this.voiceModeController,
@@ -275,6 +277,12 @@ class NgChatView extends StatefulWidget {
   final void Function(String sessionId, {String? title})? onOpenSessionId;
   final void Function(String id, String title)? onResume;
   final VoidCallback? onOpenCommandPalette;
+
+  /// Shows or hides the "Công việc" pane beside the chat (wide windows).
+  final VoidCallback? onToggleTasks;
+
+  /// Whether that pane is shown.
+  final bool tasksOpen;
 
   /// Test hook: supplies the read-aloud controller (e.g. a fake speaker).
   @visibleForTesting
@@ -3660,6 +3668,7 @@ class _NgChatViewState extends State<NgChatView>
                 MediaQuery.paddingOf(context).horizontal -
                 (leading ? 56 : 0) -
                 (widget.onNewChat != null ? slot : 0) -
+                (widget.onToggleTasks != null ? slot : 0) -
                 slot -
                 8;
             final pet = presentation?.pet.enabled ?? false;
@@ -3979,6 +3988,15 @@ class _NgChatViewState extends State<NgChatView>
                             onPressed: () => unawaited(dispatch(id)),
                           ),
                         },
+                    if (widget.onToggleTasks != null)
+                      IconButton(
+                        key: const ValueKey('ng-tasks-pane-toggle'),
+                        tooltip: ngL.ng_tasks_pane,
+                        isSelected: widget.tasksOpen,
+                        icon: const Icon(Icons.fact_check_outlined),
+                        selectedIcon: const Icon(Icons.fact_check),
+                        onPressed: widget.onToggleTasks,
+                      ),
                     PopupMenuButton<String>(
                       key: const ValueKey('chat-tools-menu'),
                       tooltip: context.sharedL10n.release_chat_more_tools,

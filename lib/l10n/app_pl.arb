@@ -17251,5 +17251,6 @@
   "ng_custom_model_use": "Użyj modelu",
   "ng_remote_pc": "PC",
   "ng_remote_pc_no_plugin": "Ten serwer Hermes wymaga wtyczki koso_remote_pc. Skopiuj ją do folderu wtyczek serwera i włącz.",
-  "ng_remote_pc_no_rustdesk": "RustDesk nie jest zainstalowany na tym komputerze lub nie ma jeszcze identyfikatora. Zainstaluj go i otwórz, a potem spróbuj ponownie."
+  "ng_remote_pc_no_rustdesk": "RustDesk nie jest zainstalowany na tym komputerze lub nie ma jeszcze identyfikatora. Zainstaluj go i otwórz, a potem spróbuj ponownie.",
+  "ng_tasks_pane": "Công việc"
 }

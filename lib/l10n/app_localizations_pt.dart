@@ -23777,6 +23777,9 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get ng_remote_pc_no_rustdesk =>
       'O RustDesk não está instalado neste computador ou ainda não tem ID. Instale-o e abra-o aí e tente novamente.';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -47522,4 +47525,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get ng_remote_pc_no_rustdesk =>
       'O RustDesk não está instalado neste computador ou ainda não tem ID. Instale e abra o RustDesk nele e tente de novo.';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }

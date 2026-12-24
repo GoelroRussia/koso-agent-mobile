@@ -10508,5 +10508,6 @@
   "ng_custom_model_use": "모델 사용",
   "ng_remote_pc": "PC",
   "ng_remote_pc_no_plugin": "이 Hermes 서버에는 koso_remote_pc 플러그인이 필요합니다. 서버의 플러그인 폴더에 복사하고 활성화하세요.",
-  "ng_remote_pc_no_rustdesk": "이 컴퓨터에 RustDesk가 설치되어 있지 않거나 아직 ID가 없습니다. RustDesk를 설치하고 실행한 뒤 다시 시도하세요."
+  "ng_remote_pc_no_rustdesk": "이 컴퓨터에 RustDesk가 설치되어 있지 않거나 아직 ID가 없습니다. RustDesk를 설치하고 실행한 뒤 다시 시도하세요.",
+  "ng_tasks_pane": "Công việc"
 }

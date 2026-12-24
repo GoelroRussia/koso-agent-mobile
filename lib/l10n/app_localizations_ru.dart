@@ -23722,4 +23722,7 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get ng_remote_pc_no_rustdesk =>
       'RustDesk не установлен на этом компьютере или у него ещё нет ID. Установите и откройте RustDesk там, затем повторите попытку.';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }

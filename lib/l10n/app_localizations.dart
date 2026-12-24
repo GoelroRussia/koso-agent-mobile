@@ -38281,6 +38281,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'RustDesk is not installed on this computer, or it has no ID yet. Install and open RustDesk there, then try again.'**
   String get ng_remote_pc_no_rustdesk;
+
+  /// Sidebar tile, chat top-bar button and page title: the Cong viec / Lenh MCP pane of the PC (Vietnamese in every language).
+  ///
+  /// In en, this message translates to:
+  /// **'Công việc'**
+  String get ng_tasks_pane;
 }
 
 class _AppLocalizationsDelegate

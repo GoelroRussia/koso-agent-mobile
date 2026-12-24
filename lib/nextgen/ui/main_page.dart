@@ -61,6 +61,8 @@ import 'remote_pc_page.dart';
 import 'scheduled_page.dart';
 import 'session_housekeeping_page.dart';
 import 'sessions_sidebar.dart';
+import 'tasks_pane.dart';
+import '../data/tasks_feed.dart' show kTasksOtherProfile;
 import 'widgets.dart';
 import 'settings_page.dart';
 import '../../core/settings/settings_browser.dart';
@@ -144,6 +146,9 @@ class _NgMainPageState extends State<_NgMainContent>
   /// Whether the user collapsed the docked sidebar on a wide window. Reset
   /// implicitly when the window leaves the expanded class.
   bool _dockedSidebarCollapsed = false;
+
+  /// Whether the "Công việc" pane stands right of the chat (wide windows).
+  bool _tasksPaneOpen = false;
 
   /// Desktop keyboard shortcut subscription (no-op on touch platforms).
   StreamSubscription<DesktopShortcut>? _desktopShortcutSub;
@@ -1676,6 +1681,22 @@ class _NgMainPageState extends State<_NgMainContent>
     );
   }
 
+  /// A chat of the "Công việc" pane: it opens only in its own profile.
+  bool _openTaskChat(String session, String profile, String title) {
+    if (!mounted || session.isEmpty) return false;
+    String named(String? p) => p == null || p == 'default' ? '' : p;
+    if (named(profile) != named(NgScope.of(context).gateway.profile)) {
+      ngToast(
+        context,
+        '$kTasksOtherProfile: ${profile.isEmpty ? 'default' : profile}',
+      );
+      return false;
+    }
+    unawaited(_sessions?.refresh());
+    _openId(session, title);
+    return true;
+  }
+
   void _go(
     NgDestination d, {
     SettingsCategory? settingsCategory,
@@ -1686,6 +1707,11 @@ class _NgMainPageState extends State<_NgMainContent>
       return;
     }
     _scaffold.currentState?.closeDrawer();
+    if (d == NgDestination.tasks && isExpandedWindow(context)) {
+      // Wide: the pane stands right of the chat instead of a page.
+      if (!_tasksPaneOpen) setState(() => _tasksPaneOpen = true);
+      return;
+    }
     final Widget page = switch (d) {
       NgDestination.scheduled => NgScheduledPage(
         onOpenSession: _open,
@@ -1764,6 +1790,7 @@ class _NgMainPageState extends State<_NgMainContent>
         initialCategory: settingsCategory,
         initialTarget: settingsTarget,
       ),
+      NgDestination.tasks => NgTasksPage(onOpenChat: _openTaskChat),
       NgDestination.remotePc => NgRemotePcPage(
         chat: _plainChatVisible ? _chat : null,
         newChat: () {
@@ -1795,6 +1822,8 @@ class _NgMainPageState extends State<_NgMainContent>
     // filter, scroll) is reused across the breakpoint via [_sidebarKey].
     final docked = expanded && !_dockedSidebarCollapsed;
     _sessions?.drawerOpen = docked;
+    final tasksOpen = expanded && _tasksPaneOpen;
+    void toggleTasks() => setState(() => _tasksPaneOpen = !_tasksPaneOpen);
 
     final sidebar = NgSessionsSidebar(
       key: _sidebarKey,
@@ -1863,9 +1892,33 @@ class _NgMainPageState extends State<_NgMainContent>
             },
             onResume: (id, title) => _openId(id, title),
             onOpenCommandPalette: _openCommandPalette,
+            onToggleTasks: expanded ? toggleTasks : null,
+            tasksOpen: tasksOpen,
           );
 
-    final chatView = view;
+    // Wide windows: the "Công việc" pane as a column right of the chat. It is
+    // built only while shown, so it reads nothing while hidden.
+    final chatView = expanded
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: view),
+              if (tasksOpen) ...[
+                VerticalDivider(width: 1, thickness: 1, color: c.stroke),
+                SizedBox(
+                  width: 340,
+                  child: SafeArea(
+                    left: false,
+                    child: NgTasksPane(
+                      onOpenChat: _openTaskChat,
+                      onClose: () => setState(() => _tasksPaneOpen = false),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          )
+        : view;
 
     final systemLeftBackGesture =
         Theme.of(context).platform == TargetPlatform.android &&

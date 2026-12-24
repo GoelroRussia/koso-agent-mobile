@@ -18227,5 +18227,9 @@
   "ng_remote_pc_no_rustdesk": "RustDesk is not installed on this computer, or it has no ID yet. Install and open RustDesk there, then try again.",
   "@ng_remote_pc_no_rustdesk": {
     "description": "PC page: the computer has no RustDesk ID."
+  },
+  "ng_tasks_pane": "Công việc",
+  "@ng_tasks_pane": {
+    "description": "Sidebar tile, chat top-bar button and page title: the Cong viec / Lenh MCP pane of the PC (Vietnamese in every language)."
   }
 }

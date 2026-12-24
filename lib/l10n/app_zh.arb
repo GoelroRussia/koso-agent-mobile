@@ -10508,5 +10508,6 @@
   "ng_custom_model_use": "使用模型",
   "ng_remote_pc": "电脑",
   "ng_remote_pc_no_plugin": "此 Hermes 服务器需要 koso_remote_pc 插件。请将它复制到服务器的插件文件夹并启用。",
-  "ng_remote_pc_no_rustdesk": "这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。"
+  "ng_remote_pc_no_rustdesk": "这台电脑未安装 RustDesk，或尚无 ID。请在电脑上安装并打开 RustDesk，然后重试。",
+  "ng_tasks_pane": "Công việc"
 }

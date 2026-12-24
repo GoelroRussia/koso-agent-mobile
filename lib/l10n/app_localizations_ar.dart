@@ -23428,4 +23428,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get ng_remote_pc_no_rustdesk =>
       'برنامج RustDesk غير مثبّت على هذا الكمبيوتر أو ليس له معرّف بعد. ثبّته وافتحه هناك ثم أعد المحاولة.';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }

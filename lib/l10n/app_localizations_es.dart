@@ -23787,4 +23787,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ng_remote_pc_no_rustdesk =>
       'RustDesk no está instalado en este equipo o aún no tiene ID. Instálalo y ábrelo allí e inténtalo de nuevo.';
+
+  @override
+  String get ng_tasks_pane => 'Công việc';
 }

@@ -77,6 +77,7 @@ enum NgDestination {
   more,
   settings,
   remotePc,
+  tasks,
 }
 
 /// Holds the sidebar's session list so it survives the drawer closing.
@@ -1642,6 +1643,39 @@ class NgSessionsSidebarState extends State<NgSessionsSidebar> {
                 ],
               ),
             ],
+          ),
+        ),
+        // Fixed: what the agents on the PC work on, and their MCP commands.
+        Padding(
+          padding: const EdgeInsets.all(3),
+          child: Material(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(NgRadii.md),
+            child: InkWell(
+              key: const ValueKey('ng-sidebar-tasks'),
+              borderRadius: BorderRadius.circular(NgRadii.md),
+              onTap: () => widget.onDestination(NgDestination.tasks),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.fact_check_outlined, size: 20, color: c.text2),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        ngL.ng_tasks_pane,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NgType.label.copyWith(color: c.text2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         if (widget.inboxModel != null)

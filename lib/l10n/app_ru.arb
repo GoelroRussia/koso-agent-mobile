@@ -10508,5 +10508,6 @@
   "ng_custom_model_use": "Использовать модель",
   "ng_remote_pc": "ПК",
   "ng_remote_pc_no_plugin": "Этому серверу Hermes нужен плагин koso_remote_pc. Скопируйте его в папку плагинов сервера и включите.",
-  "ng_remote_pc_no_rustdesk": "RustDesk не установлен на этом компьютере или у него ещё нет ID. Установите и откройте RustDesk там, затем повторите попытку."
+  "ng_remote_pc_no_rustdesk": "RustDesk не установлен на этом компьютере или у него ещё нет ID. Установите и откройте RustDesk там, затем повторите попытку.",
+  "ng_tasks_pane": "Công việc"
 }
