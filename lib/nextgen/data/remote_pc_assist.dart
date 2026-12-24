@@ -30,13 +30,12 @@ class RemotePcWords {
     this.about = '',
     this.context = '',
     this.revit,
-    this.step,
     this.question,
   });
 
   final String spoken;
 
-  /// What is selected, or the step: the line above his words in the chat.
+  /// What is selected: the line above his words in the chat.
   final String about;
 
   /// For the agent: the file, the elements' ids, the rules of the PC page.
@@ -44,9 +43,6 @@ class RemotePcWords {
 
   /// The Revit it is about (`port`, `pid`, `where`, `year`).
   final Map<String, dynamic>? revit;
-
-  /// The replayed step it is about.
-  final int? step;
 
   /// What the agent was waiting on when he began to speak. Only that can be
   /// answered by his words; he has not heard of anything later.
@@ -57,7 +53,6 @@ class RemotePcWords {
     about: about,
     context: context,
     revit: revit,
-    step: step,
     question: question,
   );
 
@@ -96,8 +91,7 @@ Future<void> remotePcDeliver(
   bind,
 }) async {
   final waiting = chat.request;
-  if (words.step == null &&
-      waiting != null &&
+  if (waiting != null &&
       waiting.kind == NgRequestKind.clarify &&
       waiting.questions.length == 1 &&
       _sameQuestion(words.question, waiting)) {
@@ -165,7 +159,6 @@ class NgRemotePcAssist {
     required this.say,
     required this.toPage,
     required this.onPanel,
-    required this.onOpenChat,
     this.onBar,
     this.question,
     this.touched,
@@ -182,7 +175,6 @@ class NgRemotePcAssist {
   final Future<void> Function(RemotePcWords words) say;
   final void Function(Map<String, Object?> message) toPage;
   final VoidCallback onPanel;
-  final void Function(String session, String profile) onOpenChat;
 
   /// The page's own bar shows in the place of the title row, or is gone again.
   final void Function(bool shown)? onBar;
@@ -252,12 +244,10 @@ class NgRemotePcAssist {
         final id = m['id'], path = m['path'];
         if (id is int && path is String) unawaited(_answer(id, path));
       case 'talk':
-        final number = m['n'], step = m['step'];
+        final number = m['n'];
         if (number is! int) return;
         if (m['on'] == true) {
-          unawaited(
-            _listen(number, step is int ? step : null, m['selection'] == true),
-          );
+          unawaited(_listen(number, m['selection'] == true));
         } else if (_hold?.number == number) {
           unawaited(_finish(m['send'] == true));
         }
@@ -265,11 +255,6 @@ class NgRemotePcAssist {
         onPanel();
       case 'bar':
         onBar?.call(m['on'] == true);
-      case 'open':
-        final session = m['session'], profile = m['profile'];
-        if (session is String && session.isNotEmpty) {
-          onOpenChat(session, profile is String ? profile : '');
-        }
     }
   }
 
@@ -313,16 +298,7 @@ class NgRemotePcAssist {
   }
 
   /// Without an answer from the PC his words still go, with [_ownRules].
-  Future<RemotePcWords> _pointedAt(int? step, bool selection) async {
-    if (step != null) {
-      final brief = await _ask('steps/$step/brief');
-      return RemotePcWords(
-        '',
-        about: '${brief?['label'] ?? '#$step'}',
-        context: '${brief?['text'] ?? _ownRules}',
-        step: step,
-      );
-    }
+  Future<RemotePcWords> _pointedAt(bool selection) async {
     final found = await _ask('selection');
     if (found == null) return const RemotePcWords('', context: _ownRules);
     if (selection) tell({'event': 'selection', 'body': found});
@@ -345,11 +321,11 @@ class NgRemotePcAssist {
     return touched();
   }
 
-  Future<void> _listen(int number, int? step, bool selection) async {
+  Future<void> _listen(int number, bool selection) async {
     if (_hold != null) return _talk(number, 'untouched');
     final hold = _hold = _Hold(
       number,
-      _pointedAt(step, selection),
+      _pointedAt(selection),
       question?.call(),
     );
     final voice = _voice ??= _makeVoice();

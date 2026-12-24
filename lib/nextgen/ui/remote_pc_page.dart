@@ -58,7 +58,6 @@ class NgRemotePcPage extends StatefulWidget {
     super.key,
     this.chat,
     this.newChat,
-    this.openChat,
     this.debugStatus,
     this.debugView,
     this.debugVoice,
@@ -72,9 +71,6 @@ class NgRemotePcPage extends StatefulWidget {
 
   /// Null leaves the page without the agent: only the screen.
   final NgChatController Function()? newChat;
-
-  /// Shows a stored chat in the app, once this page is closed.
-  final void Function(String session)? openChat;
 
   /// Replaces the question to Hermes (tests).
   @visibleForTesting
@@ -145,7 +141,6 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       question: () => _chat?.request,
       touched: () => !_everTouched || _down.isNotEmpty || _justTouched,
       onPanel: _togglePanel,
-      onOpenChat: _openStored,
       onBar: _onBar,
       microphone: _takeMicrophone,
       voice: widget.debugVoice,
@@ -232,10 +227,9 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   late SharedPreferences _prefs;
 
   /// Back to the app. Twice in a row would close the app's own page too.
-  bool _leave() {
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+  void _leave() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     Navigator.of(context).pop();
-    return true;
   }
 
   void _toPage(Map<String, Object?> message) {
@@ -314,17 +308,6 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     if (!mounted) return;
     if (_chat == null) return _toPage({'event': 'nochat'});
     setState(() => _panel = !_panel);
-  }
-
-  /// The chat a replayed step came from. It opens only in its own profile.
-  void _openStored(String session, String profile) {
-    final open = widget.openChat;
-    if (!mounted || open == null) return;
-    String named(String? p) => p == null || p == 'default' ? '' : p;
-    if (named(profile) != named(NgScope.of(context).gateway.profile)) {
-      return _toPage({'event': 'elsewhere', 'profile': profile});
-    }
-    if (_leave()) open(session);
   }
 
   @override

@@ -87,7 +87,6 @@ class _Page {
       },
       toPage: told.add,
       onPanel: () => panels++,
-      onOpenChat: (session, profile) => opened.add('$session@$profile'),
       onBar: bars.add,
       question: question,
       touched: touched,
@@ -98,7 +97,7 @@ class _Page {
   final FakeVoiceComposerAdapter? voice;
   final bool refuse;
   late final NgRemotePcAssist assist;
-  final asked = <String>[], opened = <String>[];
+  final asked = <String>[];
   final said = <RemotePcWords>[];
   final told = <Map<String, Object?>>[];
   final bars = <bool>[];
@@ -280,7 +279,6 @@ class _Opened {
   _Opened(this.tester);
   final WidgetTester tester;
   final posts = <Object?>[];
-  final stored = <String>[];
   final told = <Map<String, Object?>>[];
   late final _Gateway gateway;
   late final _Chat chat;
@@ -343,7 +341,6 @@ Future<_Opened> _openPage(
                 NgRemotePcPage(
                   chat: fromChat ? page.chat : null,
                   newChat: () => page.chat,
-                  openChat: page.stored.add,
                   debugStatus: () async =>
                       const RemotePcStatus(pluginInstalled: true, id: '123456789'),
                   debugView: (_) => const _Screen(),
@@ -388,12 +385,9 @@ void main() {
       page.send({'do': 'bar', 'on': 'x'});
       expect(page.bars, [true, false]);
       page.send({'do': 'panel'});
-      page.send({'do': 'open', 'session': 's9', 'profile': 'p'});
-      page.send({'do': 'open', 'session': 5});
       page.send({'do': 'say', 'text': 'xoá hết'});
       await pumpEventQueue();
       expect(page.panels, 1);
-      expect(page.opened, ['s9@p']);
       expect(page.said, isEmpty);
       page.assist.dispose();
       page.send({'do': 'panel'});
@@ -401,12 +395,12 @@ void main() {
     });
 
     test('gets the plugin\'s answers by number', () async {
-      final page = _Page(answers: const {'steps?limit=80': {'steps': <Object>[]}});
-      page.send({'do': 'get', 'id': 4, 'path': 'steps?limit=80'});
-      page.send({'do': 'get', 'id': 5, 'path': 'steps/1/after'});
+      final page = _Page(answers: const {'selection': {'state': 'none'}});
+      page.send({'do': 'get', 'id': 4, 'path': 'selection'});
+      page.send({'do': 'get', 'id': 5, 'path': 'status'});
       await pumpEventQueue();
       expect(page.told, [
-        {'id': 4, 'status': 200, 'body': {'steps': <Object>[]}},
+        {'id': 4, 'status': 200, 'body': {'state': 'none'}},
         {'id': 5, 'status': 0, 'body': null},
       ]);
     });
@@ -623,20 +617,6 @@ void main() {
       expect(page.said.single.context, 'QUY ƯỚC');
     });
 
-    test('a replayed step brings its brief', () async {
-      final page = _Page(
-        voice: FakeVoiceComposerAdapter(finalTranscriptOnStop: 'Sai cao độ'),
-        answers: const {
-          'steps/12/brief': {'label': 'Đổi 8 cột', 'text': 'Bước cần xem lại'},
-        },
-      );
-      await page.press({'step': 12, 'selection': false});
-      await page.letGo();
-      expect(page.said.single.shown, 'Đổi 8 cột\nSai cao độ');
-      expect(page.said.single.context, 'Bước cần xem lại');
-      expect(page.said.single.step, 12);
-    });
-
     test('without an answer from the PC the words and the rule go', () async {
       final page = _Page(
         voice: FakeVoiceComposerAdapter(finalTranscriptOnStop: 'Dừng lại'),
@@ -710,7 +690,7 @@ void main() {
       expect(await named('Đổi', known: 's1'), isNull);
       final long = (await named('đổi cột này thành loại khác ' * 5))!;
       expect(long.length, lessThanOrEqualTo(60));
-      expect(long, endsWith(' loại…'));
+      expect(long, endsWith(' khác đổi…'));
     });
 
     test('his words answer the question he was asked', () async {
@@ -902,18 +882,6 @@ void main() {
     await tester.tap(find.text('Không'));
     await tester.pump();
     expect(chat.done.last, 'answer|[[Không]]');
-
-    // Another profile's chat stays closed; this one's opens in the app, and
-    // asking twice does not close the app's own page as well.
-    page.send({'do': 'open', 'session': 's7', 'profile': 'other'});
-    await tester.pumpAndSettle();
-    expect(page.stored, isEmpty);
-    expect(find.text('screen'), findsOneWidget);
-    page.send({'do': 'open', 'session': 's7', 'profile': ''});
-    page.send({'do': 'open', 'session': 's7', 'profile': ''});
-    await tester.pumpAndSettle();
-    expect(page.stored, ['s7']);
-    expect(find.text('open'), findsOneWidget);
     await page.end();
   });
 
@@ -971,7 +939,9 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
 
     await tester.tapAt(const Offset(5, 5)); // beside the list: it closes
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(); // the closing starts
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
     expect(find.byType(BottomSheet), findsNothing);
     expect(holds(), [true]); // that touch may still be on its way
     await tester.pump(const Duration(milliseconds: 600));

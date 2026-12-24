@@ -1770,11 +1770,6 @@ class _NgMainPageState extends State<_NgMainContent>
           _newChat();
           return _chat!;
         },
-        openChat: (id) {
-          if (id != _chat?.storedId) return _openId(id, '');
-          _showPlainChat();
-          if (_landing) setState(() => _landing = false);
-        },
       ),
     };
     Navigator.of(context)
