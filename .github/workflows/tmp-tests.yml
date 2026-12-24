@@ -1,0 +1,30 @@
+name: tmp-tests
+on:
+  push:
+    branches: ['ci/**']
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [HEAD]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: '[ "${{ matrix.ref }}" = HEAD ] || git checkout ${{ matrix.ref }}'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.0'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/nextgen lib/core/services test/remote_pc_assist_test.dart test/remote_pc_transport_test.dart
+      - run: |
+          rc=0
+          flutter test --reporter expanded test/remote_pc_page_test.dart test/remote_pc_transport_test.dart test/core_release_l10n_test.dart test/remote_pc_assist_test.dart $(grep -rlE 'NgMainPage' test --include=*_test.dart | sort -u) > out.txt 2>&1 || rc=$?
+          echo "=== FAILED TESTS"; grep -E '\[E\]' out.txt | sed -E 's/^[0-9:]+ [^:]*: //' | sort -u || true
+          echo "=== DETAILS"; grep -A25 -E '\[E\]|EXCEPTION CAUGHT|Error:' out.txt | head -900 || true
+          echo "=== END"; tail -3 out.txt; exit $rc
