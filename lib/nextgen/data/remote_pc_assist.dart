@@ -198,21 +198,23 @@ class NgRemotePcAssist {
 
   /// The microphone serves one press at a time: the next one waits here for
   /// the last words of the one before.
-  Future<void> _free = Future.value();
+  Future<void>? _free;
 
   /// So do the sentences, or a later one could arrive first.
-  Future<void> _sent = Future.value();
+  Future<void>? _sent;
 
   void dispose() {
     _closed = true;
     _lift?.cancel();
     unawaited(_finish(false));
-    unawaited(
-      _free.whenComplete(() {
-        _voice?.dispose();
-        _giveBack();
-      }),
-    );
+    unawaited(_release());
+  }
+
+  /// Not before the last words of a press he already let go.
+  Future<void> _release() async {
+    await _free;
+    _voice?.dispose();
+    _giveBack();
   }
 
   bool _taken = false;

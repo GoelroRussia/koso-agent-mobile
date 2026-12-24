@@ -512,7 +512,8 @@ void main() {
       final page = _Page(voice: voice, touched: () => finger);
       await page.press();
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect((voice.listenCount, page.states), (0, ['untouched']));
+      expect(voice.listenCount, 0);
+      expect(page.states, ['untouched']);
       finger = true;
       await page.press();
       expect(voice.listenCount, 1);
