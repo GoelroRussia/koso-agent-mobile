@@ -269,23 +269,26 @@ void main() {
         },
       );
 
-      // Default is flat list: no project fetches or headers yet.
-      expect(treeCalls, 0);
-      expect(find.text('FRONTEND'), findsNothing);
-      expect(find.text('NO PROJECT'), findsNothing);
+      // Grouping by project is the default, and the option is there while
+      // support is still unknown.
+      expect(h.model.group, SessionGroup.project);
       expect(find.text('PINNED'), findsOneWidget);
       expect(find.text('RECENT'), findsOneWidget);
-
-      // Option appears even while support is still unknown.
       await _openOrganiseMenu(tester);
       expect(
-        find.widgetWithText(CheckedPopupMenuItem<Object>, 'Group by project'),
-        findsOneWidget,
+        tester
+            .widget<CheckedPopupMenuItem<Object>>(
+              find.widgetWithText(
+                CheckedPopupMenuItem<Object>,
+                'Group by project',
+              ),
+            )
+            .checked,
+        isTrue,
       );
-      await tester.tap(
-        find.widgetWithText(CheckedPopupMenuItem<Object>, 'Group by project'),
-      );
-      await tester.pump();
+      await tester.tapAt(const Offset(5, 5));
+      await _settle(tester);
+      unawaited(h.model.loadProjectsOverview());
       await tester.pump(const Duration(milliseconds: 50));
 
       // While projects.tree is still loading, UI stays non-blocking and renders
@@ -401,7 +404,8 @@ void main() {
       },
     );
 
-    await _chooseOrganise(tester, 'Group by project');
+    await h.model.loadProjectsOverview();
+    await _settle(tester);
     expect(treeCalls, 1);
     expect(find.text('ALPHA'), findsOneWidget);
     expect(find.text('NO PROJECT'), findsOneWidget);
@@ -548,7 +552,8 @@ void main() {
         },
       );
 
-      await _chooseOrganise(tester, 'Group by project');
+      await h.model.loadProjectsOverview();
+      await _settle(tester);
 
       // Falls back cleanly to standard flat list and hides the unsupported option.
       expect(h.model.projectsGroupingSupported, isFalse);
@@ -598,7 +603,8 @@ void main() {
       },
     );
 
-    await _chooseOrganise(tester, 'Group by project');
+    await h.model.loadProjectsOverview();
+    await _settle(tester);
     expect(find.text('OPS'), findsOneWidget);
     expect(find.text('DOCS'), findsOneWidget);
 
@@ -611,5 +617,80 @@ void main() {
     expect(find.text('Idle note'), findsNothing);
 
     await h.dispose(tester);
+  });
+
+  testWidgets('the first read groups by project; another choice stays', (
+    tester,
+  ) async {
+    final h = await _pumpSidebar(
+      tester,
+      rows: [_row('s1', 'First chat', ago: 60), _row('s2', 'Loose chat')],
+      onCall: (method, _) async => method == 'projects.tree'
+          ? {
+              'projects': [
+                {
+                  'id': 'p-alpha',
+                  'label': 'Alpha',
+                  'sessionIds': ['s1'],
+                },
+              ],
+              'scoped_session_ids': ['s1'],
+            }
+          : const <String, dynamic>{},
+    );
+
+    // What opening the app does. Nothing is chosen in the menu.
+    await h.model.refresh();
+    await _settle(tester);
+    expect(find.text('ALPHA'), findsOneWidget);
+    expect(find.text('NO PROJECT'), findsOneWidget);
+
+    await _chooseOrganise(tester, 'Default grouping');
+    await h.model.refresh();
+    await _settle(tester);
+    expect(h.model.group, SessionGroup.standard);
+    expect(find.text('ALPHA'), findsNothing);
+
+    await h.dispose(tester);
+  });
+
+  testWidgets('a gateway without projects does not undo the default', (
+    tester,
+  ) async {
+    final h = await _pumpSidebar(
+      tester,
+      rows: [_row('s1', 'Solo chat')],
+      preProbeUnsupported: true,
+      onCall: (method, _) async =>
+          throw JsonRpcError(method, 'Method not found', code: -32601),
+    );
+    expect(h.model.group, SessionGroup.standard);
+
+    final conn = _conn(id: 'c-other');
+    final dashboard = DashboardClient.fromConnection(
+      conn,
+      httpClient: MockClient((_) async => http.Response('{}', 200)),
+    );
+    final other = _FakeProjectsGateway(
+      conn,
+      dashboard: dashboard,
+      onCall: (_, _) async => const {'projects': <Object>[]},
+    )..api = _FakeApi(dashboard, const []);
+    h.model.scope = NgScope(
+      connManager: ConnectionManager(h.prefs),
+      gateway: other,
+      connections: [conn],
+      switchTo: (_) async {},
+      addGateway: () async {},
+      signOut: (_) async {},
+      reload: () async {},
+      signInAgain: () async {},
+      child: const SizedBox(),
+    );
+    await _settle(tester);
+    expect(h.model.group, SessionGroup.project);
+
+    await h.dispose(tester);
+    other.dispose();
   });
 }

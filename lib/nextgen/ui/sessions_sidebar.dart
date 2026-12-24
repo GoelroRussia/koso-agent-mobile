@@ -168,11 +168,7 @@ class NgSessionsModel extends ChangeNotifier {
     _serverOffset = 0;
     hasMore = false;
     _listen();
-    if (!projectsGroupingSupported && _group == SessionGroup.project) {
-      _group = SessionGroup.standard;
-    } else if (_group == SessionGroup.project) {
-      unawaited(loadProjectsOverview());
-    }
+    if (group == SessionGroup.project) unawaited(loadProjectsOverview());
   }
 
   List<Session> sessions = [];
@@ -326,9 +322,6 @@ class NgSessionsModel extends ChangeNotifier {
       _projectTreeUnsupported = true;
       _projectsOverview = null;
       _projectsOverviewStale = false;
-      if (_group == SessionGroup.project) {
-        _group = SessionGroup.standard;
-      }
     } catch (_) {
       // Transient transport or superseded failure: keep any previously loaded
       // overview (or fall back to the flat list) without blocking the sidebar.
@@ -362,7 +355,7 @@ class NgSessionsModel extends ChangeNotifier {
         )) {
           return;
         }
-        if (_group == SessionGroup.project && !paused) {
+        if (group == SessionGroup.project && !paused) {
           _projectsChangedDebounce?.cancel();
           _projectsChangedDebounce = Timer(
             const Duration(milliseconds: 300),
@@ -396,9 +389,6 @@ class NgSessionsModel extends ChangeNotifier {
             _projectsOverview = null;
             _projectsOverviewLoading = false;
             _projectsOverviewStale = false;
-            if (_group == SessionGroup.project) {
-              _group = SessionGroup.standard;
-            }
           }
           notifyListeners();
         });
@@ -491,8 +481,15 @@ class NgSessionsModel extends ChangeNotifier {
   String? error;
   String query = '';
   SessionSort sort = SessionSort.recent;
-  SessionGroup _group = SessionGroup.standard;
-  SessionGroup get group => _group;
+
+  /// KOSO: chats open grouped by project. This is the choice; [group] is what
+  /// the gateway on screen can show, so one without projects lists them flat
+  /// and the next one with projects groups them again.
+  SessionGroup _group = SessionGroup.project;
+  SessionGroup get group =>
+      _group == SessionGroup.project && !projectsGroupingSupported
+      ? SessionGroup.standard
+      : _group;
   set group(SessionGroup value) {
     if (_group == value) return;
     _group = value;
@@ -565,7 +562,7 @@ class NgSessionsModel extends ChangeNotifier {
         _serverOffset = 0;
         hasMore = false;
       } else {
-        if (_group == SessionGroup.project && projectsGroupingSupported) {
+        if (group == SessionGroup.project) {
           unawaited(loadProjectsOverview(refresh: true));
         }
         // A profile-local read preserves the gateway's Show subagents choice
