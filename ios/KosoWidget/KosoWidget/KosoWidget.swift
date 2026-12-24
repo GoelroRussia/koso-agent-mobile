@@ -95,9 +95,9 @@ struct FeedProvider: TimelineProvider {
         Task {
             let (feed, problem) = await FeedSource.load()
             let now = Date()
-            // Ask again soon while an agent works; iPadOS decides the real pace (a few dozen refreshes per day).
+            // Every minute while an agent works (owner ruling); iPadOS decides the real pace from its daily budget.
             let busy = feed?.tasks.contains { $0.state == "running" || $0.state == "waiting" } ?? false
-            let next = now.addingTimeInterval(busy ? 300 : 900)
+            let next = now.addingTimeInterval(busy ? 60 : 900)
             completion(Timeline(entries: [FeedEntry(date: now, feed: feed, problem: problem)], policy: .after(next)))
         }
     }
