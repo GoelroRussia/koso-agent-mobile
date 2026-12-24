@@ -93,15 +93,18 @@ class _SidebarTestGateway extends NextGenGateway {
       activityReads++;
       return {'sessions': activeRows};
     }
-    if (method == 'projects.tree') {
-      throw JsonRpcError(method, 'Method not found', code: -32601);
-    }
     return super.call(method, params, timeout: timeout);
   }
 
   @override
   NgConnectionState get state =>
       const NgConnectionState(NgConnectionPhase.connected);
+
+  /// There is no socket here: refuse at once instead of waiting 20 s for one.
+  @override
+  Future<WsClient> connected({
+    Duration timeout = const Duration(seconds: 20),
+  }) async => throw StateError('No socket in this test');
 }
 
 class _ConfigurableBotsGateway extends BotsReviewGateway {
