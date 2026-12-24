@@ -31,6 +31,10 @@
       return void paintAbove();
     }
     if (m.event === 'nochat') return void say('Chưa có chat nào', 'Giữ nút "Giữ để nói" để bắt đầu', 3500);
+    if (m.event === 'colors') {
+      for (const name of ['back', 'ink']) doc.body.style.setProperty(`--${name}`, m[name]);
+      return;
+    }
     if (m.event === 'elsewhere') return void say(`Chat này thuộc hồ sơ "${m.profile || 'gốc'}"`, 'Đổi hồ sơ trong app rồi mở lại', 4500);
     const one = waiting.get(m.id);
     if (!one || !waiting.delete(m.id)) return;
@@ -52,16 +56,17 @@
   doc.head.append(el('style', '', `
   #bar #talk,#replay #fix{background:#1c84ff;color:#fff;border-radius:20px;padding:0 18px}
   #bar #talk.on,#replay #fix.on{background:#cf2d56}
-  #above{position:absolute;z-index:6;display:none;max-width:min(680px,calc(100vw - 24px));transform:translateX(-50%);padding:9px 8px 9px 16px;
-    border:2px solid #1c84ff;border-radius:22px;box-sizing:border-box;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+  #above{position:absolute;z-index:6;display:none;inset:auto 12px calc(var(--floor) + 2px);width:fit-content;max-width:680px;margin:0 auto;
+    padding:7px 8px 7px 16px;border:2px solid #1c84ff;border-radius:22px;box-sizing:border-box;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.3)}
   #above.on{display:flex;align-items:center;gap:10px}
   #above small{font-weight:400;color:#5b6b7a}
   #above b{font-weight:600;max-height:6.5em;overflow:hidden}
   #above.say{border-color:#cf2d56;padding-right:16px;display:block;text-align:center}
   #above.say small{display:block;margin-top:3px}
   #above button{font:inherit;width:36px;height:30px;border:0;background:none;color:#5b6b7a}
-  #replay{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;background:#dfe4ea}
-  #replay.on{display:flex}
+  #replay{position:absolute;inset:var(--roof) 0 0;z-index:5;display:none;flex-direction:column;background:#dfe4ea}
+  #replay.on{display:flex} #replay.on~#above{top:calc(var(--roof) + 58px);bottom:auto}
+  body:has(#replay.on) :is(#mode,#keys,[data-display]){opacity:.35;pointer-events:none}
   #replay button{font:inherit;color:inherit;height:40px;padding:0 14px;border:0;border-radius:10px;background:#e9edf2;touch-action:none}
   #replay header{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#fff}
   #replay header b{flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -89,13 +94,12 @@
   #line em{font-style:normal;line-height:1.25;max-height:2.5em;overflow:hidden}
   body.away #above,body.away #replay{display:none}`));
 
-  const fold = doc.getElementById('fold');
   const replayButton = text(el('button', 'again'), 'Tua lại');
   const chatButton = text(el('button', 'chat'), 'Chat');
   const talkButton = text(el('button', 'talk'), 'Giữ để nói');
   bar.insertBefore(replayButton, doc.getElementById('sep'));
   bar.insertBefore(chatButton, doc.getElementById('sep'));
-  bar.insertBefore(talkButton, fold);
+  bar.append(talkButton);
   const above = el('div', 'above', '<b></b><small></small><button aria-label="Bỏ phần đang chọn">✕</button>');
   const replay = el('div', 'replay', `
     <header><button id="shut">✕</button><b id="head"></b><button id="filter"></button></header>
@@ -103,9 +107,16 @@
       <span class="tag" id="tagOld" style="left:12px">Trước</span><span class="tag" id="tagNew" style="left:0">Sau</span>
       <div id="about"><b></b><small></small><p></p><div><button id="open">Mở chat</button><button id="fix">Giữ để bảo sửa</button></div></div></div>
     <div id="tabs"></div><div id="line"></div>`);
-  doc.body.append(above, replay);
+  doc.body.append(replay, above);
   const $ = (id) => doc.getElementById(id);
   const show = (node, on) => (node.style.display = on ? '' : 'none');
+
+  // This app gives up its own title row while the bar shows, and puts its Close and Reload over the bar's ends.
+  if (window.__kosoApi >= 3) {
+    bar.style.padding = '4px 56px';
+    pc.on('show', () => tell({ do: 'bar', on: true }));
+    pc.on('hide', () => tell({ do: 'bar', on: false }));
+  }
 
   // ---- what is selected
 
@@ -121,15 +132,6 @@
       text(above.children[1], picked.detail);
     }
     show(above.children[2], on);
-    place();
-  }
-  function place() {
-    if (!above.classList.contains('on')) return;
-    const half = above.offsetWidth / 2;
-    const x = bar.offsetLeft + bar.offsetWidth / 2;
-    above.style.left = `${Math.max(half + 8, Math.min(x, doc.documentElement.clientWidth - half - 8))}px`;
-    const top = replay.classList.contains('on') ? 58 : bar.offsetTop - above.offsetHeight - 10;
-    above.style.top = `${top < 8 ? bar.offsetTop + bar.offsetHeight + 10 : top}px`;
   }
   let timer = 0;
   let asking = false;
@@ -159,7 +161,6 @@
     dropped = false;
     if (Date.now() > quietUntil) look(700); // Revit first takes the click
   });
-  pc.on('layout', place);
   above.children[2].addEventListener('click', () => {
     dropped = true;
     paintAbove();
@@ -410,13 +411,14 @@
   }
   let seen = null;
   function close() {
-    replay.classList.remove('on');
+    for (const node of [replay, replayButton]) node.classList.remove('on');
     seen?.disconnect();
     paintAbove();
   }
   replayButton.addEventListener('click', () => {
+    if (replay.classList.contains('on')) return close();
     show($('about'), true);
-    replay.classList.add('on');
+    for (const node of [replay, replayButton]) node.classList.add('on');
     paintAbove();
     load();
   });
@@ -437,7 +439,5 @@
     drag(e);
   });
   $('shots').addEventListener('pointermove', (e) => $('shots').hasPointerCapture(e.pointerId) && drag(e));
-
-  pc.layout(); // the bar is wider now
 })();
 0;

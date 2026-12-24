@@ -28,6 +28,10 @@ import 'remote_pc_panel.dart';
 /// RustDesk's web client, opening the computer with [id].
 Uri remotePcAddress(String id) => Uri.parse('https://rustdesk.com/web/#/$id');
 
+/// [color] for the page's style sheet.
+String remotePcColor(Color color) =>
+    '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+
 /// Whether the page itself may move to [url]: only within RustDesk's site.
 bool remotePcAllows(String url) {
   final uri = Uri.tryParse(url);
@@ -111,6 +115,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_assist != null) _dashboard = NgScope.of(context).gateway.dashboard;
+    if (_bar) _paintBar();
     if (_started) return;
     _started = true;
     unawaited(_load());
@@ -132,10 +137,30 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       touched: () => !_everTouched || _down.isNotEmpty || _justTouched,
       onPanel: _togglePanel,
       onOpenChat: _openStored,
+      onBar: _onBar,
       microphone: _takeMicrophone,
       voice: widget.debugVoice,
     );
     widget.debugAssist?.call(_assist!);
+  }
+
+  /// The plugin's bar is at the top of the web view and stands in for the title
+  /// row. Its two ends are free for [_close] and [_reload]: those stay the
+  /// app's own, so that there is a way out of a page that no longer answers.
+  bool _bar = false;
+  void _onBar(bool shown) {
+    if (!mounted) return;
+    if (shown != _bar) setState(() => _bar = shown);
+    if (shown) _paintBar();
+  }
+
+  void _paintBar() {
+    final c = NgColors.of(context);
+    _toPage({
+      'event': 'colors',
+      'back': remotePcColor(c.background),
+      'ink': remotePcColor(c.text),
+    });
   }
 
   /// Kept, because giving it back may come when this page is already gone.
@@ -306,6 +331,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     setState(() {
       _error = null;
       _address = null;
+      _bar = false;
     });
     String? error;
     Uri? address;
@@ -371,13 +397,14 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
               !request.isMainFrame || remotePcAllows(request.url)
               ? NavigationDecision.navigate
               : NavigationDecision.prevent,
+          onPageStarted: (_) => _onBar(false),
           onPageFinished: (url) {
             final script = _controls;
             if (script == null || !remotePcIsClient(url)) return;
             final key = assist == null
                 ? ''
                 : 'window.__kosoKey=${jsonEncode(assist.key)};'
-                      'window.__kosoApi=2;\n';
+                      'window.__kosoApi=3;\n';
             unawaited(
               controller.runJavaScript('$key$script').catchError((Object e) {
                 debugPrint('PC controls: $e');
@@ -399,38 +426,47 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   @override
   Widget build(BuildContext context) {
     final c = NgColors.of(context);
+    final bare = _bar && _error == null && _address != null;
     return Scaffold(
       backgroundColor: c.background,
       // RustDesk moves its own view above the keyboard.
       resizeToAvoidBottomInset: false,
+      // Without a height it still colours the status bar.
       appBar: AppBar(
-        toolbarHeight: 44,
+        toolbarHeight: bare ? 0 : 44,
         backgroundColor: c.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          key: const Key('ng-remote-pc-close'),
-          icon: const Icon(Icons.close),
-          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-          onPressed: _leave,
-        ),
-        title: Text(
-          ngL.ng_remote_pc,
-          style: NgType.heading.copyWith(color: c.text),
-        ),
-        actions: [
-          IconButton(
-            key: const Key('ng-remote-pc-reload'),
-            icon: const Icon(Icons.refresh),
-            tooltip: ngL.ng_retry,
-            onPressed: _load,
-          ),
-        ],
+        automaticallyImplyLeading: false,
+        leading: bare ? null : _close(c),
+        title: bare
+            ? null
+            : Text(
+                ngL.ng_remote_pc,
+                style: NgType.heading.copyWith(color: c.text),
+              ),
+        actions: bare ? null : [_reload(c)],
       ),
       body: SafeArea(top: false, child: _body(c)),
     );
   }
+
+  Widget _close(NgColors c) => IconButton(
+    key: const Key('ng-remote-pc-close'),
+    icon: const Icon(Icons.close),
+    color: c.text,
+    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+    onPressed: _leave,
+  );
+
+  Widget _reload(NgColors c) => IconButton(
+    key: const Key('ng-remote-pc-reload'),
+    icon: const Icon(Icons.refresh),
+    color: c.text,
+    tooltip: ngL.ng_retry,
+    onPressed: _load,
+  );
 
   Widget _body(NgColors c) {
     final error = _error;
@@ -446,7 +482,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       return const Center(child: CircularProgressIndicator());
     }
     final fake = widget.debugView;
-    if (fake != null) return _withPanel(fake(address));
+    if (fake != null) return _withPanel(c, fake(address));
     final controller = _controller;
     if (controller == null) {
       return _RemotePcMessage(
@@ -457,6 +493,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       );
     }
     return _withPanel(
+      c,
       WebViewWidget(
         controller: controller,
         // Every drag, long press and pinch belongs to the remote screen.
@@ -471,7 +508,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   /// above a web view can reach the page as well (flutter#179916), and here
   /// that is a click on the computer. The view keeps its place in the tree, or
   /// it would start again.
-  Widget _withPanel(Widget view) {
+  Widget _withPanel(NgColors c, Widget view) {
     final chat = _chat;
     final open = _panel && chat != null && !chat.isDisposed;
     return LayoutBuilder(
@@ -513,6 +550,26 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
                   ),
                 ),
               ),
+            // These do lie over the view, but on the free ends of its bar: a
+            // touch that reaches the page as well finds nothing there.
+            if (_bar) ...[
+              Positioned(
+                key: const Key('ng-remote-pc-bar-left'),
+                top: above,
+                left: 0,
+                width: 52,
+                height: 48,
+                child: _close(c),
+              ),
+              Positioned(
+                key: const Key('ng-remote-pc-bar-right'),
+                top: above,
+                right: side,
+                width: 52,
+                height: 48,
+                child: _reload(c),
+              ),
+            ],
           ],
         );
       },

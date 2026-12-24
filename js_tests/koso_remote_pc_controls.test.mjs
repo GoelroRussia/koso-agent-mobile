@@ -8,14 +8,13 @@ const { createGestures, createView, textDiff } = createRequire(import.meta.url)(
 );
 
 /** Gestures on a fake clock; `log` holds what would reach the PC. */
-function rig({ mode = 'pad', held = false, canPan = true, hits = () => true } = {}) {
+function rig({ mode = 'pad', canPan = true, hits = () => true } = {}) {
   const log = [];
   const timers = new Map();
   let now = 0;
   let next = 1;
   const g = createGestures({
     mode: () => mode,
-    held: () => held,
     canPan: () => canPan,
     hits,
     now: () => now,
@@ -213,11 +212,6 @@ test('two fingers that rest, or join one that was moving, do not click', () => {
   joined.g.up(1);
   joined.wait(1000);
   assert.deepEqual(joined.buttons(), []);
-
-  const barHeld = rig({ held: true });
-  twoFingerTap(barHeld);
-  barHeld.wait(1000);
-  assert.deepEqual(barHeld.buttons(), []);
 });
 
 test('touch mode: beside the picture nothing is clicked, and a finger there still counts as one of two', () => {
@@ -244,18 +238,6 @@ test('at fit a two-finger drag scrolls', () => {
   r.g.up(2);
   r.wait(1000);
   assert.deepEqual(new Set(r.kinds()), new Set(['wheel 0 1']));
-});
-
-test('with a bar button held, a finger only moves the cursor', () => {
-  for (const mode of ['pad', 'touch']) {
-    const r = rig({ mode, held: true });
-    r.g.down(1, 100, 100);
-    r.wait(700);
-    r.g.move(1, 120, 120);
-    r.g.up(1);
-    r.wait(1000);
-    assert.deepEqual(new Set(r.kinds()), new Set(['move 1 1']), mode);
-  }
 });
 
 test('touch mode: tap clicks there, drag drags from where it began', () => {
@@ -309,11 +291,20 @@ test('view: a point on a display with negative coordinates maps both ways', () =
   const v = createView();
   v.setArea(1194, 790, 790);
   v.setFrame(1920, 1080, { x: -1920, y: 40, width: 1920, height: 1080 });
-  const p = v.toRemote(597, 395);
+  const p = v.toRemote(597, 335.8); // the middle of a picture 1194 x 671.6
   assert.ok(Math.abs(p.x + 960) < 1 && Math.abs(p.y - 580) < 1);
   const s = v.toScreen(p.x, p.y);
-  assert.ok(Math.abs(s.x - 597) < 1 && Math.abs(s.y - 395) < 1);
+  assert.ok(Math.abs(s.x - 597) < 1 && Math.abs(s.y - 335.8) < 1);
   assert.deepEqual(v.clampPoint(500, -90), { x: -1, y: 40 });
+});
+
+test('view: the picture is at the top of its room, and in the middle of a wide one', () => {
+  const v = createView();
+  v.setArea(1180, 719, 719);
+  v.setFrame(1920, 1080, { x: 0, y: 0, width: 1920, height: 1080 });
+  assert.deepEqual(v.toScreen(0, 0), { x: 0, y: 0 });
+  v.setArea(1180, 540, 540);
+  assert.deepEqual(v.toScreen(0, 0), { x: 110, y: 0 });
 });
 
 test('view: pinch keeps the point under the fingers, and follow brings the cursor back', () => {

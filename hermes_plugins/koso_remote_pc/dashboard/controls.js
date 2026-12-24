@@ -2,7 +2,8 @@
 //
 // The app runs this file in https://rustdesk.com/web/ after the page has loaded. It wraps the
 // page's public hooks (onVideoFrame, onRgba, onCursorData, onGlobalEvent), draws the picture and
-// the cursor itself, and sends mouse and keys with RustDesk's own setByName(). It shows only after
+// the cursor itself, and sends mouse and keys with RustDesk's own setByName(). The bar is a strip at
+// the top and the picture begins below it, so it covers nothing. It shows only after
 // the first picture, so RustDesk's password page is never covered or read. When a hook is missing
 // it does nothing and RustDesk's own controls stay.
 (function () {
@@ -22,7 +23,7 @@
    * between continues the same press as a drag, so a drag never starts with a double click.
    * Two fingers: a tap is a right click, a drag scrolls (or moves the zoomed picture), a pinch zooms.
    */
-  function createGestures({ mode, held, canPan, hits = () => true, later, cancel, out, now = () => Date.now() }) {
+  function createGestures({ mode, canPan, hits = () => true, later, cancel, out, now = () => Date.now() }) {
     const fingers = new Map();
     let state = 'idle';
     let start = null; // where the first finger, or the centre of several, began
@@ -87,10 +88,7 @@
       last = start = measure();
       if (n === 1) {
         startedAt = now();
-        if (held()) {
-          release();
-          state = 'move';
-        } else if (waiting && (!touch() || !far(waiting, start, NEAR))) {
+        if (waiting && (!touch() || !far(waiting, start, NEAR))) {
           state = 'second';
           after(DRAG_MS, () => (state = 'drag'));
         } else {
@@ -213,11 +211,12 @@
     let ty = 0;
 
     const fit = () => (fw && fh ? Math.min(W / fw, H / fh) : 1);
-    const inside = (t, size, room) => (size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, t)));
+    /** `free`: how much of the room left over goes before the picture. */
+    const inside = (t, size, room, free) => (size <= room ? (room - size) * free : Math.min(0, Math.max(room - size, t)));
     const settle = () => {
       s = Math.min(Math.max(s, fit()), Math.max(4, fit() * 4));
-      tx = inside(tx, fw * s, W);
-      ty = inside(ty, fh * s, vis);
+      tx = inside(tx, fw * s, W, 0.5);
+      ty = inside(ty, fh * s, vis, 0);
     };
     const toScreen = (x, y) => ({
       x: tx + ((x - d.x) * fw * s) / d.width,
@@ -286,7 +285,7 @@
 
   if (window.__kosoPc || typeof window.setByName !== 'function') return;
   const pc = (window.__kosoPc = { version: 2 });
-  const listeners = { click: [], layout: [], hide: [] }; // for revit.js
+  const listeners = { click: [], show: [], hide: [] }; // for revit.js
   const fire = (name) => {
     for (const fn of listeners[name]) {
       try {
@@ -298,7 +297,7 @@
   };
 
   const STORE = 'koso.pc';
-  const prefs = { mode: 'pad', small: false, x: null, y: null };
+  const prefs = { mode: 'pad' };
   try {
     Object.assign(prefs, JSON.parse(localStorage.getItem(STORE) || '{}'));
   } catch (_) {}
@@ -319,20 +318,18 @@
   html,body{margin:0;height:100%;overflow:hidden;background:transparent;touch-action:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
     font:600 13px -apple-system,"Segoe UI",sans-serif;color:#1c2733}
-  #stage{position:absolute;inset:0;overflow:hidden;background:#20262d;touch-action:none}
+  #stage{position:absolute;inset:var(--roof,0px) 0 0;overflow:hidden;background:#20262d;touch-action:none}
   #pic,#cur{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
   #ring{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;border:3px solid #1c84ff;
     opacity:0;pointer-events:none}
   #ring.on{animation:r .35s ease-out}
   @keyframes r{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}
-  #bar{position:absolute;display:flex;flex-wrap:wrap;gap:4px;padding:5px;border-radius:14px;max-width:calc(100vw - 16px);
-    box-sizing:border-box;background:rgba(255,255,255,.93);box-shadow:0 2px 14px rgba(0,0,0,.35);touch-action:none}
-  #bar button,#chip{font:inherit;color:inherit;height:40px;min-width:42px;padding:0 10px;border:0;border-radius:10px;
-    background:#e9edf2;touch-action:none}
+  #bar{position:absolute;inset:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:4px 8px;
+    box-sizing:border-box;background:var(--back,#14181d);color:var(--ink,#e8edf2);touch-action:none}
+  #bar button,#chip{font:inherit;color:inherit;height:40px;min-width:42px;padding:0 12px;border:0;border-radius:10px;
+    background:rgba(127,140,155,.24);touch-action:none}
   #bar button.on{background:#1c84ff;color:#fff}
-  #bar #grip{background:none;min-width:26px;padding:0 4px;color:#8494a5}
-  #bar.small>:not(#grip):not(#fold):not(#talk){display:none}
-  #bar i{width:1px;margin:6px 2px;background:#cfd7e0}
+  #bar i{width:1px;margin:8px 4px;background:currentColor;opacity:.25}
   #text{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;resize:none}
   #chip{position:absolute;inset:0;width:100%;height:100%;display:none;background:#1c84ff;color:#fff}
   body.away #stage,body.away #bar,body.away #text{display:none} body.away #chip{display:block}
@@ -340,12 +337,7 @@
 <div id="stage"><canvas id="pic"></canvas><canvas id="cur"></canvas><div id="ring"></div></div>
 <textarea id="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Bàn phím"></textarea>
 <div id="bar">
-  <button id="grip" aria-label="Di chuyển thanh">⠿</button>
-  <button id="mode"></button><i></i>
-  <button data-hold="left">Trái</button><button data-hold="middle">Giữa</button><button data-hold="right">Phải</button><i></i>
-  <button data-mod="VK_CONTROL">Ctrl</button><button data-mod="VK_SHIFT">Shift</button><button data-mod="VK_MENU">Alt</button>
-  <button data-key="VK_ESCAPE">Esc</button><button id="keys">Bàn phím</button><i id="sep"></i>
-  <button id="menu">RustDesk</button><button id="fold"></button>
+  <button id="mode"></button><button id="keys">Bàn phím</button><i id="sep"></i><button id="menu">RustDesk</button>
 </div>
 <button id="chip">Điều khiển</button>`;
   const $ = (id) => doc.getElementById(id);
@@ -362,6 +354,7 @@
   let pos = null; // the cursor, in the PC's coordinates
   let ready = false; // a picture has arrived in this session
   let shown = false;
+  let roof = 0; // the bar's height: the picture has the page below it
   let byPrompt = ''; // the kind of RustDesk message it stepped aside for
   let lost = null; // buttons that were down when the connection was lost
   let passed = 0; // pictures also given to RustDesk, which waits for its first ones
@@ -370,15 +363,9 @@
   // ---- to the PC
 
   const call = (name, value) => window.setByName(name, value);
-  const flags = () => ({
-    ctrl: String(mods.has('VK_CONTROL')),
-    shift: String(mods.has('VK_SHIFT')),
-    alt: String(mods.has('VK_MENU')),
-  });
-  const mouse = (msg) => call('send_mouse', JSON.stringify({ ...msg, ...flags() }));
+  const mouse = (msg) => call('send_mouse', JSON.stringify(msg));
   const WIRE = { left: 'left', right: 'right', middle: 'wheel' };
-  const buttons = new Map(); // button -> who holds it: 'finger', 'bar', 'mouse'
-  const mods = new Set();
+  const buttons = new Map(); // button -> who holds it: 'finger', 'mouse'
   let moveDue = false;
 
   function flushMove() {
@@ -402,21 +389,11 @@
     mouse({ type: 'up', buttons: WIRE[button] });
     if (button === 'left') fire('click');
   }
-  // Every key names the held modifiers: the PC lets go of those a message does not mention.
-  const key = (name, down, once) =>
-    call('input_key', JSON.stringify({ name, down: String(down), press: String(once), ...flags() }));
-  const tapKey = (name) => key(name, false, true);
-  function setMod(name, on) {
-    if (on === mods.has(name)) return;
-    on ? mods.add(name) : mods.delete(name);
-    key(name, on, false);
-    bar.querySelector(`[data-mod=${name}]`).classList.toggle('on', on);
-  }
+  /** `held`: the modifiers of a real keyboard. The PC lets go of those a message does not mention. */
+  const tapKey = (name, held) => call('input_key', JSON.stringify({ name, down: 'false', press: 'true', ...held }));
   function releaseAll() {
     gestures.cancel();
     for (const b of [...buttons.keys()]) release(b);
-    for (const m of [...mods]) setMod(m, false);
-    bar.querySelectorAll('[data-hold]').forEach((b) => b.classList.remove('on'));
   }
 
   // ---- picture and cursor
@@ -495,7 +472,6 @@
 
   const gestures = createGestures({
     mode: () => prefs.mode,
-    held: () => bar.querySelector('[data-hold].on') !== null,
     canPan: view.canPan,
     hits: view.hits,
     later: (fn, ms) => setTimeout(fn, ms),
@@ -554,12 +530,12 @@
 
   const eachTouch = (fn) => (e) => {
     e.preventDefault(); // also keeps the keyboard open and the page from zooming
-    if (pos) for (const t of e.changedTouches) fn(t);
+    if (pos) for (const t of e.changedTouches) fn(t.identifier, t.clientX, t.clientY - roof);
   };
   const hard = { passive: false };
-  stage.addEventListener('touchstart', eachTouch((t) => gestures.down(t.identifier, t.clientX, t.clientY)), hard);
-  stage.addEventListener('touchmove', eachTouch((t) => gestures.move(t.identifier, t.clientX, t.clientY)), hard);
-  stage.addEventListener('touchend', eachTouch((t) => gestures.up(t.identifier)), hard);
+  stage.addEventListener('touchstart', eachTouch(gestures.down), hard);
+  stage.addEventListener('touchmove', eachTouch(gestures.move), hard);
+  stage.addEventListener('touchend', eachTouch(gestures.up), hard);
   stage.addEventListener('touchcancel', () => gestures.cancel());
   for (const name of ['gesturestart', 'gesturechange', 'contextmenu', 'selectstart']) {
     doc.addEventListener(name, (e) => e.target !== text && e.preventDefault(), hard);
@@ -570,7 +546,7 @@
   const REAL = [['left', 1], ['right', 2], ['middle', 4]];
   const real = (fn) => (e) => {
     if (e.pointerType !== 'mouse' || !pos) return;
-    const p = view.toRemote(e.clientX, e.clientY);
+    const p = view.toRemote(e.clientX, e.clientY - roof);
     place(p.x, p.y);
     fn(e);
     for (const [name, bit] of REAL) e.buttons & bit ? press(name, 'mouse') : release(name, 'mouse');
@@ -593,37 +569,9 @@
 
   const onTap = (el, fn) => el.addEventListener('click', fn);
   bar.addEventListener('mousedown', (e) => e.preventDefault()); // a button must not take the keyboard away
-  bar.querySelectorAll('[data-hold]').forEach((el) => {
-    const end = () => {
-      if (!el.classList.contains('on')) return;
-      el.classList.remove('on');
-      release(el.dataset.hold, 'bar');
-    };
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (!pos) return;
-      el.setPointerCapture(e.pointerId);
-      el.classList.add('on');
-      press(el.dataset.hold, 'bar');
-    });
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    el.addEventListener('lostpointercapture', end);
-  });
-  bar.querySelectorAll('[data-mod]').forEach((el) => onTap(el, () => setMod(el.dataset.mod, !mods.has(el.dataset.mod))));
-  bar.querySelectorAll('[data-key]').forEach((el) => onTap(el, () => {
-    tapKey(el.dataset.key);
-    clear();
-    fire('click'); // Esc also changes what is selected
-  }));
   onTap($('mode'), () => {
     gestures.cancel();
     prefs.mode = prefs.mode === 'pad' ? 'touch' : 'pad';
-    save();
-    label();
-  });
-  onTap($('fold'), () => {
-    prefs.small = !prefs.small;
     save();
     label();
     layout();
@@ -631,11 +579,7 @@
   onTap($('menu'), () => hide(''));
   onTap($('chip'), () => show());
   onTap($('keys'), () => (doc.activeElement === text ? text.blur() : text.focus()));
-  function label() {
-    $('mode').textContent = prefs.mode === 'pad' ? 'Touchpad' : 'Chạm';
-    $('fold').textContent = prefs.small ? '＋' : '–';
-    bar.classList.toggle('small', prefs.small);
-  }
+  const label = () => ($('mode').textContent = prefs.mode === 'pad' ? 'Touchpad' : 'Chạm');
   function markDisplays() {
     bar.querySelectorAll('[data-display]').forEach((b) => b.remove());
     if (displays.length < 2) return;
@@ -659,25 +603,6 @@
     layout();
   }
 
-  let grab = null;
-  $('grip').addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    e.target.setPointerCapture(e.pointerId);
-    grab = { dx: e.clientX - bar.offsetLeft, dy: e.clientY - bar.offsetTop };
-  });
-  $('grip').addEventListener('pointermove', (e) => {
-    if (!grab) return;
-    prefs.x = e.clientX - grab.dx;
-    prefs.y = e.clientY - grab.dy;
-    layout();
-  });
-  for (const name of ['pointerup', 'pointercancel']) {
-    $('grip').addEventListener(name, () => {
-      grab = null;
-      save();
-    });
-  }
-
   // ---- keyboard
 
   const BLANK = '  '; // something for Backspace to delete
@@ -693,12 +618,7 @@
     for (let i = 0; i < back; i++) tapKey('VK_BACK');
     add.split('\n').forEach((line, i) => {
       if (i) tapKey('VK_RETURN');
-      if (!line) return;
-      if (mods.has('VK_CONTROL') || mods.has('VK_MENU')) for (const c of line) tapKey(c.toLowerCase());
-      else {
-        call('input_string', line.normalize('NFC'));
-        for (const m of mods) key(m, true, false); // text makes the PC let go of Shift
-      }
+      if (line) call('input_string', line.normalize('NFC'));
     });
     if (!e.isComposing && (typed.length < BLANK.length || typed.length > 400 || typed.includes('\n'))) clear();
   });
@@ -713,12 +633,10 @@
     const chord = (e.ctrlKey || e.metaKey || e.altKey) && e.key.length === 1;
     if (!name && !chord) return;
     e.preventDefault();
-    const f = flags();
-    call('input_key', JSON.stringify({
-      name: name || e.key.toLowerCase(), down: 'false', press: 'true',
-      ctrl: String(f.ctrl === 'true' || e.ctrlKey || e.metaKey), // Cmd on an iPad keyboard is Ctrl on the PC
-      shift: String(f.shift === 'true' || e.shiftKey), alt: String(f.alt === 'true' || e.altKey),
-    }));
+    tapKey(name || e.key.toLowerCase(), {
+      ctrl: String(e.ctrlKey || e.metaKey), // Cmd on an iPad keyboard is Ctrl on the PC
+      shift: String(e.shiftKey), alt: String(e.altKey),
+    });
     clear();
   });
   text.addEventListener('focus', () => {
@@ -740,15 +658,12 @@
       css.top = `${vv ? vv.offsetTop : 0}px`;
       css.width = `${w}px`;
       css.height = `${h}px`;
-      view.setArea(w, h, vis);
+      roof = bar.offsetHeight; // more than one row on a phone
+      doc.body.style.setProperty('--roof', `${roof}px`);
+      doc.body.style.setProperty('--floor', `${h - vis}px`); // the keyboard
+      view.setArea(w, h - roof, vis - roof);
       if (vis < h && pos) view.follow(pos.x, pos.y);
-      bar.style.left = '0px'; // measure it unsqueezed by the right edge
-      const x = prefs.x === null ? (w - bar.offsetWidth) / 2 : prefs.x;
-      const y = prefs.y === null ? vis : prefs.y;
-      bar.style.left = `${Math.max(8, Math.min(x, w - bar.offsetWidth - 8))}px`;
-      bar.style.top = `${Math.max(8, Math.min(y, vis - bar.offsetHeight - 8))}px`;
       redraw();
-      fire('layout');
     } else {
       css.left = `${w - 112}px`;
       css.top = `${Math.round(h / 2)}px`;
@@ -762,6 +677,7 @@
     frame.style.display = 'block';
     doc.body.classList.remove('away');
     layout();
+    fire('show');
   }
   /** Back to RustDesk's own page, with a button to return. */
   function hide(prompt) {
@@ -913,7 +829,7 @@
   // The page may already be connected.
   const info = window.curConn && window.curConn._peerInfo;
   if (info && info.displays) setDisplays(info.displays);
-  Object.assign(pc, { doc, bar, layout, on: (name, fn) => listeners[name].push(fn) });
+  Object.assign(pc, { doc, bar, on: (name, fn) => listeners[name].push(fn) });
   label();
   layout();
 })();

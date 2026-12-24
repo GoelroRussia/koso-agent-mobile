@@ -88,6 +88,7 @@ class _Page {
       toPage: told.add,
       onPanel: () => panels++,
       onOpenChat: (session, profile) => opened.add('$session@$profile'),
+      onBar: bars.add,
       question: question,
       touched: touched,
       microphone: (taken) async => told.add({'microphone': taken}),
@@ -100,6 +101,7 @@ class _Page {
   final asked = <String>[], opened = <String>[];
   final said = <RemotePcWords>[];
   final told = <Map<String, Object?>>[];
+  final bars = <bool>[];
   int panels = 0, tries = 0, number = 0;
 
   void send(Map<String, Object?> message) =>
@@ -366,6 +368,9 @@ void main() {
         page.assist.onMessage(raw);
       }
       expect(page.panels, 0);
+      page.send({'do': 'bar', 'on': true});
+      page.send({'do': 'bar', 'on': 'x'});
+      expect(page.bars, [true, false]);
       page.send({'do': 'panel'});
       page.send({'do': 'open', 'session': 's9', 'profile': 'p'});
       page.send({'do': 'open', 'session': 5});
@@ -932,6 +937,69 @@ void main() {
       expect(picture(), whole);
     }
     expect(_Screen.born, 1);
+    await page.end();
+  });
+
+  testWidgets('the page\'s bar takes the place of the title row', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1180, 820);
+    _Screen.born = 0;
+    final page = await _openPage(
+      tester,
+      voice: FakeVoiceComposerAdapter(),
+      fromChat: true,
+    );
+    final close = find.byKey(const Key('ng-remote-pc-close'));
+    final reload = find.byKey(const Key('ng-remote-pc-reload'));
+    Rect picture() => tester.getRect(find.byType(_Screen));
+    Future<void> bar(bool on) async {
+      page.send({'do': 'bar', 'on': on});
+      await tester.pump();
+    }
+
+    expect(find.text('PC'), findsOneWidget);
+    expect(picture(), const Rect.fromLTRB(0, 44, 1180, 820));
+
+    // The view gets the row; Close and Reload stay at its ends.
+    await bar(true);
+    expect(find.text('PC'), findsNothing);
+    expect(picture(), const Rect.fromLTRB(0, 0, 1180, 820));
+    expect(tester.getRect(close), const Rect.fromLTRB(0, 0, 52, 48));
+    expect(tester.getRect(reload), const Rect.fromLTRB(1128, 0, 1180, 48));
+
+    // Beside the chat, and below it when upright, they stay with the bar.
+    for (final size in [const Size(1180, 820), const Size(820, 1180)]) {
+      tester.view.physicalSize = size;
+      page.send({'do': 'panel'});
+      await tester.pump();
+      expect(page.panel, findsOneWidget);
+      expect(tester.getRect(close).topLeft, picture().topLeft);
+      expect(tester.getRect(reload).topRight, picture().topRight);
+      expect(tester.getRect(reload).overlaps(tester.getRect(page.panel)), isFalse);
+      page.send({'do': 'panel'});
+      await tester.pump();
+    }
+    tester.view.physicalSize = const Size(1180, 820);
+
+    // RustDesk's own page has no bar.
+    await bar(false);
+    expect(find.text('PC'), findsOneWidget);
+    expect(picture(), const Rect.fromLTRB(0, 44, 1180, 820));
+    expect(_Screen.born, 1);
+
+    // Nor has a page that is only being loaded.
+    await bar(true);
+    await tester.tap(reload);
+    await tester.pumpAndSettle();
+    expect(find.text('PC'), findsOneWidget);
+    await bar(true);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('screen'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
     await page.end();
   });
 

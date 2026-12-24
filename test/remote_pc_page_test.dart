@@ -84,6 +84,11 @@ void main() {
     }
   });
 
+  test('a color as the page needs it', () {
+    expect(remotePcColor(const Color(0xff0a1b2c)), '#0a1b2c');
+    expect(remotePcColor(const Color(0x80000005)), '#000005');
+  });
+
   test('the page stays on RustDesk', () {
     expect(remotePcAllows('https://rustdesk.com/web/#/1'), isTrue);
     expect(remotePcAllows('about:blank'), isTrue);

@@ -11,7 +11,7 @@
 
 **How it is split.** Everything that may need tuning is in the plugin `koso_remote_pc` and needs no new app: `revit.js` (buttons, chip, replay), `revit_pick.py` (selection, the text and the rules the agent gets), `revit_steps.py` (pictures), `revit_screen.py` (windows, capture). The app has only what must be native: microphone, chat, approvals (`remote_pc_assist.dart`, `remote_pc_panel.dart`).
 
-**Trust.** The buttons live in RustDesk's page, a third party's site. The app gives it one channel (`KosoApp`): messages need a key made for the visit; it can GET this plugin's routes and nothing else; it cannot supply words, context or an approval. An older app has no channel and `revit.js` then adds nothing.
+**Trust.** The buttons live in RustDesk's page, a third party's site. The app gives it one channel (`KosoApp`): messages need a key made for the visit; it can GET this plugin's routes, say whether its bar shows, and nothing else; it cannot supply words, context or an approval. An older app has no channel and `revit.js` then adds nothing.
 
 **Measured on 2026-12-24**
 - `PrintWindow` waits while the target's UI thread is busy (no answer in 1 s). `BitBlt` from the window's own surface took 2-41 ms, busy or not, and then shows the state before the command. A minimised window has no picture.

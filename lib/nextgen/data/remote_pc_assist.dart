@@ -156,6 +156,7 @@ class NgRemotePcAssist {
     required this.toPage,
     required this.onPanel,
     required this.onOpenChat,
+    this.onBar,
     this.question,
     this.touched,
     this.microphone,
@@ -172,6 +173,9 @@ class NgRemotePcAssist {
   final void Function(Map<String, Object?> message) toPage;
   final VoidCallback onPanel;
   final void Function(String session, String profile) onOpenChat;
+
+  /// The page's own bar shows in the place of the title row, or is gone again.
+  final void Function(bool shown)? onBar;
 
   /// What the agent waits on now.
   final Object? Function()? question;
@@ -249,6 +253,8 @@ class NgRemotePcAssist {
         }
       case 'panel':
         onPanel();
+      case 'bar':
+        onBar?.call(m['on'] == true);
       case 'open':
         final session = m['session'], profile = m['profile'];
         if (session is String && session.isNotEmpty) {
