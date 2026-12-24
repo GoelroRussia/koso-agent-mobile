@@ -95,6 +95,7 @@ class NgRemotePcAssist {
     required this.toPage,
     required this.onPanel,
     required this.onOpenChat,
+    this.microphone,
     VoiceComposerAdapter Function()? voice,
     this.localeId = 'vi_VN',
   }) : _makeVoice = voice ?? createVoiceComposerAdapter;
@@ -107,6 +108,10 @@ class NgRemotePcAssist {
   final void Function(Map<String, Object?> message) toPage;
   final VoidCallback onPanel;
   final void Function(String session, String profile) onOpenChat;
+
+  /// Takes the microphone from whatever else listens in the app (the wake
+  /// word), and gives it back.
+  final Future<void> Function(bool taken)? microphone;
   final String localeId;
 
   final VoiceComposerAdapter Function() _makeVoice;
@@ -127,6 +132,14 @@ class NgRemotePcAssist {
     _closed = true;
     _press++;
     _voice?.dispose();
+    _giveBack();
+  }
+
+  bool _taken = false;
+  void _giveBack() {
+    if (!_taken) return;
+    _taken = false;
+    unawaited(microphone?.call(false));
   }
 
   void onMessage(String raw) {
@@ -222,6 +235,8 @@ class NgRemotePcAssist {
     _about = _pointedAt(step, selection);
     final voice = _voice ??= _makeVoice();
     try {
+      _taken = true;
+      await microphone?.call(true);
       final allowed = await voice.initialize(
         onStatus: (_) {},
         onError: (e) => debugPrint('PC page: speech: $e'),
@@ -235,6 +250,7 @@ class NgRemotePcAssist {
       }
       if (!allowed) {
         _about = null; // letting go has nothing left to do
+        _giveBack();
         return _talk('denied');
       }
       _talk('listening');
@@ -249,6 +265,7 @@ class NgRemotePcAssist {
     } catch (e) {
       if (press != _press) return;
       _about = null;
+      _giveBack();
       _talk('error', _reason(e));
     }
   }
@@ -264,11 +281,13 @@ class NgRemotePcAssist {
       if (!send) {
         _press++;
         await voice.cancel();
+        if (_press == press + 1) _giveBack();
         return _talk('idle');
       }
       await voice.stop(); // waits for the last words
       if (press != _press) return;
       _press++;
+      _giveBack();
       final spoken = _heard.trim();
       if (spoken.isEmpty) return _talk('empty');
       _talk('sending', spoken);

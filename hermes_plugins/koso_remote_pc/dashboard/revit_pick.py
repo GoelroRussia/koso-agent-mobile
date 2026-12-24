@@ -92,13 +92,15 @@ def current() -> dict:
     found = {"port": port, "pid": window.pid, "year": year, "where": where}
     head = f"Revit {year} đang mở, cổng MCP {port}: {where}.".replace("  ", " ")
     try:
+        if window.dialog:  # a question would wait inside Revit until the dialog is closed
+            raise OSError("a dialog is open")
         with _one:
             reply = _send(port, "get_selected_elements", {"limit": MOST}, TIMEOUT_S)
         elements = reply.get("result")
         if not isinstance(elements, list):
             raise ValueError("no list")
     except (OSError, ValueError):
-        return {**found, "state": "busy", "count": 0, "context": f"{head} Không đọc được phần tử đang chọn (Revit bận)."}
+        return {**found, "state": "busy", "count": 0, "context": f"{head} Không đọc được phần tử đang chọn ({'đang mở hộp thoại' if window.dialog else 'Revit bận'})."}
     elements = [e for e in elements if isinstance(e, dict)]
     if not elements:
         return {**found, "state": "none", "count": 0, "context": f"{head} Không có phần tử nào đang chọn."}

@@ -142,7 +142,7 @@
       }
       asking = false;
       // Revit is in a dialog or a long command: questions would only queue up there.
-      if (picked?.state === 'busy') quietUntil = Date.now() + 10000;
+      if (picked?.state === 'busy') quietUntil = Date.now() + 15000; // as long as one waits there
       paintAbove();
       if (again) {
         again = false;
@@ -294,6 +294,7 @@
     show($('cut'), both());
     show($('tagOld'), before);
     show($('tagNew'), after);
+    text($('tagNew'), before && before === after ? 'Sau · giống hệt ảnh trước' : 'Sau');
     setCut(50);
   }
   async function load() {

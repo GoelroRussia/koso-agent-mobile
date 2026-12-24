@@ -163,7 +163,7 @@ class RecorderTest(unittest.TestCase):
 class SelectionTest(unittest.TestCase):
     TITLE = "Autodesk Revit 2025.4 - [Tower - Structural Plan: 2F]"
 
-    def ask(self, reply=None, title=TITLE, on_top=7, windows=None, error=None):
+    def ask(self, reply=None, title=TITLE, on_top=7, windows=None, error=None, dialog=False):
         self.sent = []
 
         def send(port, method, params, timeout):
@@ -172,7 +172,7 @@ class SelectionTest(unittest.TestCase):
                 raise error
             return {"result": reply}
 
-        window = pick.screen.Window(11, 7, title, False)
+        window = pick.screen.Window(11, 7, title, False, dialog)
         with mock.patch.multiple(pick.screen, windows=lambda: [window] if windows is None else windows, foreground_pid=lambda: on_top,
                                  mcp_port=lambda pid: 8081), mock.patch.object(pick, "_send", send):
             return pick.current()
@@ -209,6 +209,11 @@ class SelectionTest(unittest.TestCase):
     def test_another_program_on_top(self):
         self.assertEqual(self.ask([], on_top=8)["state"], "no_revit")
         self.assertEqual(self.sent, [])
+
+    def test_an_open_dialog_is_busy_and_nothing_is_asked(self):
+        got = self.ask([{"Id": 1, "Name": "x", "Category": "Walls"}], dialog=True)
+        self.assertEqual((got["state"], got["port"], self.sent), ("busy", 8081, []))
+        self.assertIn("hộp thoại", got["context"])
 
     def test_busy_revit(self):
         got = self.ask(error=TimeoutError())

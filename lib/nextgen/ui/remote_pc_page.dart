@@ -16,6 +16,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../../core/services/connection_manager.dart';
+import '../../core/services/gateway_wake_word.dart';
 import '../../core/services/voice_composer_adapter.dart';
 import '../data/chat_controller.dart';
 import '../data/remote_pc_assist.dart';
@@ -125,9 +126,19 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       toPage: _toPage,
       onPanel: _togglePanel,
       onOpenChat: _openStored,
+      microphone: _takeMicrophone,
       voice: widget.debugVoice,
     );
     widget.debugAssist?.call(_assist!);
+  }
+
+  /// Kept, because giving it back may come when this page is already gone.
+  GatewayWakeWordController? _wake;
+  Future<void> _takeMicrophone(bool taken) async {
+    if (!taken) return _wake?.setPausedForVoice(false);
+    _checkOpen();
+    final wake = _wake = NgScope.of(context).gateway.wakeWord;
+    await wake.pauseForVoice();
   }
 
   NgInputRequest? _waiting;

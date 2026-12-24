@@ -51,6 +51,7 @@ class _Page {
       toPage: told.add,
       onPanel: () => panels++,
       onOpenChat: (session, profile) => opened.add('$session@$profile'),
+      microphone: (taken) async => told.add({'microphone': taken}),
       voice: () => voice!,
     );
   }
@@ -223,6 +224,33 @@ void main() {
       expect(words.sent, '${words.shown}\n\n${_picked['context']}');
       expect(words.revit?['port'], 8081);
       expect(page.asked, ['selection']);
+      final order = [
+        for (final m in page.told) m['microphone'] ?? m['state'] ?? m['event'],
+      ];
+      expect(order.first, true);
+      expect(order.indexOf(false), lessThan(order.indexOf('sending')));
+      expect(order.where((m) => m == false), hasLength(1));
+    });
+
+    test('the microphone is given back however it ends', () async {
+      List<Object?> held(_Page page) => [
+        for (final m in page.told)
+          if (m.containsKey('microphone')) m['microphone'],
+      ];
+      final slid = _Page(voice: FakeVoiceComposerAdapter());
+      await slid.press();
+      await slid.letGo(send: false);
+      expect(held(slid), [true, false]);
+      final refused = _Page(
+        voice: FakeVoiceComposerAdapter(initializationSucceeds: false),
+      );
+      await refused.press();
+      expect(held(refused), [true, false]);
+      final left = _Page(voice: FakeVoiceComposerAdapter());
+      await left.press();
+      left.assist.dispose();
+      await pumpEventQueue();
+      expect(held(left), [true, false]);
     });
 
     test('sliding away sends nothing', () async {

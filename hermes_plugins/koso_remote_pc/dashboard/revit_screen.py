@@ -26,6 +26,7 @@ class Window(NamedTuple):
     pid: int
     title: str
     minimised: bool
+    dialog: bool = False  # a dialog holds it: Revit answers nothing until that is closed
 
 
 _P = ctypes.c_void_p
@@ -84,7 +85,7 @@ def windows() -> list[Window]:
                 small = bool(u.IsIconic(hwnd))
                 area = width * height + (0 if small else 1)
                 if area > best.get(pid.value, (0, None))[0]:
-                    best[pid.value] = (area, Window(hwnd, pid.value, text.value, small))
+                    best[pid.value] = (area, Window(hwnd, pid.value, text.value, small, not u.IsWindowEnabled(hwnd)))
         return True
 
     u.EnumWindows(each, 0)
