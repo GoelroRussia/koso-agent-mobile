@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
@@ -21,7 +22,9 @@ import '../../core/services/voice_composer_adapter.dart';
 import '../data/chat_controller.dart';
 import '../data/remote_pc_assist.dart';
 import '../nextgen_l10n.dart';
+import '../nextgen_preferences.dart';
 import '../theme/nextgen_theme.dart';
+import 'model_sheet.dart';
 import 'nextgen_scope.dart';
 import 'remote_pc_panel.dart';
 
@@ -60,6 +63,7 @@ class NgRemotePcPage extends StatefulWidget {
     this.debugView,
     this.debugVoice,
     this.debugAssist,
+    this.debugToPage,
   });
 
   /// The chat he came from; without one, [newChat] makes it for his first
@@ -85,6 +89,8 @@ class NgRemotePcPage extends StatefulWidget {
   final VoiceComposerAdapter Function()? debugVoice;
   @visibleForTesting
   final void Function(NgRemotePcAssist assist)? debugAssist;
+  @visibleForTesting
+  final void Function(Map<String, Object?> message)? debugToPage;
 
   @override
   State<NgRemotePcPage> createState() => _NgRemotePcPageState();
@@ -114,7 +120,10 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_assist != null) _dashboard = NgScope.of(context).gateway.dashboard;
+    if (_assist != null) {
+      _dashboard = NgScope.of(context).gateway.dashboard;
+      _prefs = NgScope.of(context).prefs;
+    }
     if (_bar) _paintBar();
     if (_started) return;
     _started = true;
@@ -220,6 +229,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   }
 
   late DashboardClient _dashboard;
+  late SharedPreferences _prefs;
 
   /// Back to the app. Twice in a row would close the app's own page too.
   bool _leave() {
@@ -229,6 +239,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
   }
 
   void _toPage(Map<String, Object?> message) {
+    widget.debugToPage?.call(message);
     final controller = _controller;
     if (controller == null) return;
     unawaited(
@@ -249,6 +260,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
       }
       setState(() => _panel = true);
     }
+    await _lastModel(chat);
     await remotePcDeliver(
       chat,
       words,
@@ -265,6 +277,36 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
           debugPrint('PC page: bind: $e');
         }
       },
+    );
+  }
+
+  /// A new chat takes the model he chose last. The server's own default can be
+  /// a small free one, and he would not notice before it answers.
+  Future<void> _lastModel(NgChatController chat) async {
+    if (!chat.isNew || chat.model != null) return;
+    final last = NextGenPreferences.recentModels(_prefs).firstOrNull ?? '';
+    final slash = last.indexOf('/');
+    if (slash < 1) return;
+    await chat.setModel(
+      provider: last.substring(0, slash),
+      model: last.substring(slash + 1),
+    );
+  }
+
+  Timer? _letGo;
+
+  /// The list lies over the page. On iOS a touch on it can reach the page as
+  /// well, where it is a click on the computer: the page takes none meanwhile.
+  Future<void> _pickModel() async {
+    final chat = _chat;
+    if (chat == null || chat.isDisposed) return;
+    _letGo?.cancel();
+    _toPage({'event': 'hold', 'on': true});
+    await showNgModelSheet(context, chat);
+    if (!mounted) return;
+    _letGo = Timer(
+      const Duration(milliseconds: 500),
+      () => _toPage({'event': 'hold', 'on': false}),
     );
   }
 
@@ -291,6 +333,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
     _chat?.removeListener(_onChat);
     _openLater?.cancel();
     _touchedFor?.cancel();
+    _letGo?.cancel();
     // Leaves the RustDesk session at once instead of when the view is freed.
     final controller = _controller;
     if (controller != null) {
@@ -544,6 +587,7 @@ class _NgRemotePcPageState extends State<NgRemotePcPage> {
                     alignment: Alignment.topCenter,
                     child: NgRemotePcPanel(
                       chat: chat,
+                      onModel: _pickModel,
                       onClose: () => setState(() => _panel = false),
                       onOpenChat: _leave,
                     ),

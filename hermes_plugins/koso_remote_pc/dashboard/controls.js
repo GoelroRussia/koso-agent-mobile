@@ -829,7 +829,7 @@
   // The page may already be connected.
   const info = window.curConn && window.curConn._peerInfo;
   if (info && info.displays) setDisplays(info.displays);
-  Object.assign(pc, { doc, bar, on: (name, fn) => listeners[name].push(fn) });
+  Object.assign(pc, { doc, bar, letGo: releaseAll, on: (name, fn) => listeners[name].push(fn) });
   label();
   layout();
 })();

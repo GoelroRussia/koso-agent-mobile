@@ -35,11 +35,25 @@
       for (const name of ['back', 'ink']) doc.body.style.setProperty(`--${name}`, m[name]);
       return;
     }
+    if (m.event === 'hold') {
+      if (m.on) pc.letGo();
+      shield.style.display = m.on ? 'block' : 'none';
+      return;
+    }
     if (m.event === 'elsewhere') return void say(`Chat này thuộc hồ sơ "${m.profile || 'gốc'}"`, 'Đổi hồ sơ trong app rồi mở lại', 4500);
     const one = waiting.get(m.id);
     if (!one || !waiting.delete(m.id)) return;
     m.status === 200 ? one.done(m.body) : one.fail(new Error(String(m.status)));
   };
+
+  // While something of the app lies over the page, a touch on it can arrive here as well. This takes them all.
+  const shield = document.createElement('div');
+  shield.id = 'koso-shield';
+  shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:none;touch-action:none';
+  document.body.append(shield); // after the frame, so above it
+  for (const name of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown', 'click', 'wheel', 'contextmenu']) {
+    shield.addEventListener(name, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  }
 
   // ---- elements
 

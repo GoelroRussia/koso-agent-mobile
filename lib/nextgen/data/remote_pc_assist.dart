@@ -63,6 +63,15 @@ class RemotePcWords {
 
   String get shown => about.isEmpty ? spoken : '$about\n$spoken';
   String get sent => context.isEmpty ? shown : '$shown\n\n$context';
+
+  /// The name of a chat that begins with these words. The server would also
+  /// read the rules that go with them.
+  String get title {
+    final line = spoken.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (line.length <= 60) return line;
+    final space = line.lastIndexOf(' ', 59);
+    return '${line.substring(0, space > 20 ? space : 59)}…';
+  }
 }
 
 /// The same question, also when a reconnect brought it again.
@@ -121,6 +130,7 @@ Future<void> remotePcDeliver(
     if (failure != null) throw StateError(failure);
     return;
   }
+  if (known == null) chat.firstTitle = words.title;
   if (!await chat.send(words.sent, display: words.shown)) {
     throw StateError(chat.error ?? '');
   }

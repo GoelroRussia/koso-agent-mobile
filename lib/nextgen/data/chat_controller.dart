@@ -4474,7 +4474,8 @@ class NgChatController extends ChangeNotifier
             'title': title,
             'hidden': true,
             'follow_profile_config': true,
-          },
+          } else if (firstTitle != null && !gateway.sessionAuthority)
+            'title': firstTitle,
           if (cwd != null && cwd.trim().isNotEmpty) ...{
             'cwd': cwd,
             // Current legacy + canonical contracts declare this. Older closed
@@ -4553,6 +4554,10 @@ class NgChatController extends ChangeNotifier
       _changed();
     }
   }
+
+  /// Names a new chat when it is made. Without it the server names it after
+  /// everything in the first message.
+  String? firstTitle;
 
   String? _pickedModel;
   String? _pickedProvider;

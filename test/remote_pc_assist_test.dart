@@ -225,6 +225,17 @@ class _Chat extends NgChatController {
     return true;
   }
 
+  @override
+  Future<NgModelSwitchResult> setModel({
+    required String provider,
+    required String model,
+    bool confirm = false,
+  }) async {
+    done.add('model|$provider|$model');
+    this.model = model;
+    return const NgModelSwitchDone();
+  }
+
   void changed() => notifyListeners();
 }
 
@@ -270,6 +281,7 @@ class _Opened {
   final WidgetTester tester;
   final posts = <Object?>[];
   final stored = <String>[];
+  final told = <Map<String, Object?>>[];
   late final _Gateway gateway;
   late final _Chat chat;
   late NgRemotePcAssist assist;
@@ -291,8 +303,11 @@ Future<_Opened> _openPage(
   WidgetTester tester, {
   required FakeVoiceComposerAdapter voice,
   bool fromChat = false,
+  List<String> recentModels = const [],
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    NextGenPreferences.recentModelsKey: recentModels,
+  });
   final prefs = await SharedPreferences.getInstance();
   final page = _Opened(tester);
   final conn = _conn();
@@ -334,6 +349,7 @@ Future<_Opened> _openPage(
                   debugView: (_) => const _Screen(),
                   debugVoice: () => voice,
                   debugAssist: (a) => page.assist = a,
+                  debugToPage: page.told.add,
                 ),
               ),
             ),
@@ -683,6 +699,20 @@ void main() {
       ]);
     });
 
+    test('a new chat is named after his words, not the rules', () async {
+      Future<String?> named(String spoken, {String? known}) async {
+        final chat = _Chat(gateway, known: known);
+        await deliver(chat, RemotePcWords(spoken, about: 'Cột', context: 'ctx'));
+        return chat.firstTitle;
+      }
+
+      expect(await named(' Đổi  cột này\nthành 600 '), 'Đổi cột này thành 600');
+      expect(await named('Đổi', known: 's1'), isNull);
+      final long = (await named('đổi cột này thành loại khác ' * 5))!;
+      expect(long.length, lessThanOrEqualTo(60));
+      expect(long, endsWith(' loại…'));
+    });
+
     test('his words answer the question he was asked', () async {
       for (final heard in [_mayI(), null]) {
         final chat = _Chat(gateway, known: 's1', busy: true)..request = _mayI();
@@ -739,7 +769,7 @@ void main() {
       ..add(NgAssistantItem('a0')..text = 'câu trả lời cũ')
       ..add(NgUserItem('u1', 'Đổi thành 600x600'))
       ..add(NgAssistantItem('a1')..text = 'Tầng 2 có **8 cột**');
-    var opened = 0, closed = 0;
+    var opened = 0, closed = 0, models = 0;
     await tester.pumpWidget(
       _app(
         Scaffold(
@@ -753,6 +783,7 @@ void main() {
                   Flexible(
                     child: NgRemotePcPanel(
                       chat: chat,
+                      onModel: () => models++,
                       onClose: () => closed++,
                       onOpenChat: () => opened++,
                     ),
@@ -775,6 +806,14 @@ void main() {
     await tester.tap(find.byKey(const Key('ng-pc-panel-close')));
     expect(chat.done, ['stop']);
     expect((opened, closed), (1, 1));
+
+    // Who answers him: a new chat has the server's default until it is made.
+    expect(find.text('Default model'), findsOneWidget);
+    chat.model = 'upstage/solar-mini-4-5:free';
+    chat.changed();
+    await tester.pump();
+    await tester.tap(find.text('solar-mini-4-5:free'));
+    expect(models, 1);
 
     chat.request = _mayI();
     chat.changed();
@@ -875,6 +914,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(page.stored, ['s7']);
     expect(find.text('open'), findsOneWidget);
+    await page.end();
+  });
+
+  testWidgets('a new chat takes the model he chose last', (tester) async {
+    Future<List<String>> say(_Opened page) async {
+      await tester.runAsync(() async {
+        page.send({'do': 'talk', 'n': 1, 'on': true, 'selection': true});
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        page.send({'do': 'talk', 'n': 1, 'on': false, 'send': true});
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+      final done = [...page.chat.done];
+      await page.end();
+      return done;
+    }
+
+    for (final (recent, fromChat, first) in [
+      (['anthropic/claude-opus-5-5', 'nous/x'], false, 'model|anthropic|claude-opus-5-5'),
+      (['nous/upstage/solar:free'], false, 'model|nous|upstage/solar:free'),
+      (<String>[], false, 'send|'),
+      // A chat he already has keeps its own.
+      (['anthropic/claude-opus-5-5'], true, 'send|'),
+    ]) {
+      final page = await _openPage(
+        tester,
+        voice: FakeVoiceComposerAdapter(finalTranscriptOnStop: 'Đổi'),
+        fromChat: fromChat,
+        recentModels: recent,
+      );
+      final done = await say(page);
+      expect(done.first, startsWith(first));
+      expect(done.last, startsWith('send|'));
+    }
+  });
+
+  testWidgets('the page takes no touch while the list of models is over it', (
+    tester,
+  ) async {
+    final page = await _openPage(
+      tester,
+      voice: FakeVoiceComposerAdapter(),
+      fromChat: true,
+    );
+    List<Object?> holds() => [
+      for (final m in page.told)
+        if (m['event'] == 'hold') m['on'],
+    ];
+    page.send({'do': 'panel'});
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('ng-pc-panel-model')));
+    await tester.pump();
+    expect(holds(), [true]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BottomSheet), findsOneWidget);
+
+    await tester.tapAt(const Offset(5, 5)); // beside the list: it closes
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(holds(), [true]); // that touch may still be on its way
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(holds(), [true, false]);
     await page.end();
   });
 

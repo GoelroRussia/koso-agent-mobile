@@ -14,11 +14,15 @@ class NgRemotePcPanel extends StatelessWidget {
   const NgRemotePcPanel({
     super.key,
     required this.chat,
+    required this.onModel,
     required this.onClose,
     required this.onOpenChat,
   });
 
   final NgChatController chat;
+
+  /// Lets him choose another model for this chat.
+  final VoidCallback onModel;
   final VoidCallback onClose;
 
   /// Shows the whole chat instead of the computer.
@@ -92,11 +96,35 @@ class NgRemotePcPanel extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(
-            chat.title.isEmpty ? ngL.ng_new_chat : chat.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: NgType.label.copyWith(color: c.text),
+          child: InkWell(
+            key: const Key('ng-pc-panel-model'),
+            onTap: onModel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  chat.title.isEmpty ? ngL.ng_new_chat : chat.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NgType.label.copyWith(color: c.text),
+                ),
+                // What he says here changes a model: he sees who does it.
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        chat.model?.split('/').last ?? ngL.ng_default_model,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NgType.caption.copyWith(color: c.text2),
+                      ),
+                    ),
+                    Icon(Icons.expand_more, size: 16, color: c.text2),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         if (chat.running)

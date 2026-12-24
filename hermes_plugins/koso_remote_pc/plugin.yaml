@@ -1,5 +1,5 @@
 name: koso_remote_pc
-version: 1.4.0
+version: 1.4.1
 description: "The PC page of the KOSO Agent app: this computer's RustDesk ID, the mouse controls over its screen, what is selected in Revit, and pictures of Revit before and after each command an agent sent to it. Dashboard routes under /api/plugins/koso_remote_pc behind the dashboard's own sign-in; never reads the RustDesk password; adds no tools and no hooks. Pictures stay on this computer (.koso-pc-steps, the newest 600)."
 author: KO.SO
 provides_hooks: []
