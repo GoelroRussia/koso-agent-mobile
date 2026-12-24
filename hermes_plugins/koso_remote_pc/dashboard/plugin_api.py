@@ -8,6 +8,8 @@ RustDesk's web client. They are read on every request, so a change here needs no
 
 ``GET /selection``: what is selected in the Revit on top. Every GET only reads.
 ``POST /bind`` ties a chat to one Revit.
+
+At import it also starts widget_server.py (the home-screen widget feed on the Tailscale address, port 9120).
 """
 
 import asyncio
@@ -48,6 +50,14 @@ def _module(name: str, path: Path):
 
 
 screen, pick = (_module(f"koso_remote_pc_{name}", Path(__file__).with_name(f"{name}.py")) for name in ("revit_screen", "revit_pick"))
+
+
+def _start_widget_feed() -> None:
+    """The home-screen widget's own small server (widget_server.py): never stops the router from loading."""
+    try:
+        _module("koso_remote_pc_widget_server", Path(__file__).with_name("widget_server.py")).start(_root())
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def rustdesk_exe() -> Optional[str]:
@@ -121,3 +131,6 @@ class Bind(BaseModel):
 async def bind(body: Bind) -> dict[str, Any]:
     return {"api": API_VERSION, "bound": await asyncio.to_thread(pick.bind, _root(), body.session, body.port, body.pid, body.title, body.year,
                                                                    body.running)}
+
+
+_start_widget_feed()
