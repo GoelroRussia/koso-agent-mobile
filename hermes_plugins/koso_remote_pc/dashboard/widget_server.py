@@ -4,7 +4,7 @@ A tiny HTTP server of its own, NOT a dashboard route: the widget runs outside th
 * Listens only on this PC's Tailscale address (100.x), port 9120; without Tailscale it does not start.
 * Answers only peers on the tailnet range, and only with the key in ``<koso root>/.koso-widget-key`` (made once,
   never shipped in the public repo; assemble_widget.py writes it into the widget's Info.plist).
-* ``GET /widget?k=<key>`` reads the "Công việc" and "Lệnh MCP" data (``koso/tasks/overview.py`` and
+* ``GET /widget?k=<key>`` (every row names its chat tip + profile, MCP rows their call id) reads the "Công việc" and "Lệnh MCP" data (``koso/tasks/overview.py`` and
   ``koso/tools/mcp_log.py`` of the KO.SO home, both read-only) and returns a short summary. Nothing else.
 Started by plugin_api at import; the second process that imports it (the app's gateway) finds the port taken and
 gives up quietly.
@@ -82,7 +82,8 @@ def _task(c: dict) -> dict:
     step = cur.get("content") or cur.get("text") or cur.get("label") or "" if isinstance(cur, dict) else str(cur)
     return {"title": _cut(c.get("title") or "Chat", 60), "state": c.get("state") or "", "done": c.get("done") or 0,
             "total": c.get("total") or 0, "step": _cut(c.get("asking") or step, 80),
-            "since": (cur.get("since") if isinstance(cur, dict) else None) or c.get("last_activity")}
+            "since": (cur.get("since") if isinstance(cur, dict) else None) or c.get("last_activity"),
+            "chat": c.get("tip") or c.get("id") or "", "profile": c.get("profile") or ""}
 
 
 def summary(root: Path, now: float) -> dict:
@@ -99,9 +100,18 @@ def summary(root: Path, now: float) -> dict:
     if log.is_file():
         try:
             m = _load("koso_widget_mcp_log", log)
+            rows = m.read(root, now, MCP_MAX)
+            refs = {}
+            if overview.is_file():
+                try:
+                    refs = _load("koso_widget_overview", overview).chat_refs(root, {r["session"] for r in rows})
+                except Exception:  # noqa: BLE001 - the rows still show, only without their chat
+                    refs = {}
             out["mcp"] = {**m.today(root, now), "items": [
-                {"at": r["at"], "app": r["app"], "year": r["year"], "label": _cut(r["label"], 70), "state": r["state"]}
-                for r in m.read(root, now, MCP_MAX)]}
+                {"id": r["id"], "at": r["at"], "app": r["app"], "year": r["year"], "label": _cut(r["label"], 70),
+                 "state": r["state"], "chat": (refs.get(r["session"]) or {}).get("tip") or r["session"],
+                 "profile": (refs.get(r["session"]) or {}).get("profile", r["profile"]) or ""}
+                for r in rows]}
         except Exception as e:  # noqa: BLE001
             out["mcp_error"] = type(e).__name__
     return out

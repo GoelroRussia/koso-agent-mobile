@@ -14,6 +14,11 @@ struct FeedTask: Codable, Hashable {
     let total: Int
     let step: String
     let since: Double?
+    let chat: String?
+    let profile: String?
+
+    /// Opens this chat in the app (the app's pane decides when the chat is on another profile).
+    var link: URL? { Links.make(["koso", "tasks"], session: chat, profile: profile, call: nil) }
 }
 
 struct FeedCall: Codable, Hashable {
@@ -22,6 +27,43 @@ struct FeedCall: Codable, Hashable {
     let year: String
     let label: String
     let state: String
+    let id: Int?
+    let chat: String?
+    let profile: String?
+
+    /// Opens this command in the app's "Lệnh MCP" tab.
+    var link: URL? { Links.make(["koso", "mcp"], session: chat, profile: profile, call: id) }
+}
+
+/// `hermes://open/koso/tasks|mcp?session=&chat_profile=&call=`, read by the app's deep-link router.
+enum Links {
+    static func make(_ path: [String], session: String?, profile: String?, call: Int?) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "hermes"
+        parts.host = "open"
+        parts.path = "/" + path.joined(separator: "/")
+        var query: [URLQueryItem] = []
+        if let session, !session.isEmpty { query.append(URLQueryItem(name: "session", value: session)) }
+        if let profile, !profile.isEmpty { query.append(URLQueryItem(name: "chat_profile", value: profile)) }
+        if let call { query.append(URLQueryItem(name: "call", value: String(call))) }
+        if query.isEmpty && call == nil && (session ?? "").isEmpty { return nil }
+        parts.queryItems = query
+        return parts.url
+    }
+}
+
+/// A row that opens its link when the widget is big enough to have links.
+struct Tappable<Content: View>: View {
+    let url: URL?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if let url {
+            Link(destination: url) { content }
+        } else {
+            content
+        }
+    }
 }
 
 struct FeedMcp: Codable, Hashable {
@@ -118,9 +160,10 @@ enum Sample {
     static let feed = Feed(
         at: Date().timeIntervalSince1970,
         tasks: [FeedTask(title: "Dựng cột tầng 2", state: "running", done: 3, total: 5, step: "Đặt cột trục C",
-                         since: Date().addingTimeInterval(-240).timeIntervalSince1970)],
+                         since: Date().addingTimeInterval(-240).timeIntervalSince1970, chat: nil, profile: nil)],
         mcp: FeedMcp(count: 42, errors: 1, items: [FeedCall(at: Date().timeIntervalSince1970, app: "Revit", year: "2024",
-                                                            label: "Đổi type 8 cột", state: "ok")]))
+                                                            label: "Đổi type 8 cột", state: "ok", id: nil, chat: nil,
+                                                            profile: nil)]))
 }
 
 // MARK: - Look
@@ -267,7 +310,9 @@ struct TasksPart: View {
             if tasks.isEmpty {
                 Text("Chưa có chat nào").font(.system(size: 12)).foregroundColor(Ink.soft)
             }
-            ForEach(Array(tasks.prefix(limit)), id: \.self) { TaskRow(task: $0) }
+            ForEach(Array(tasks.prefix(limit)), id: \.self) { task in
+                Tappable(url: task.link) { TaskRow(task: task) }
+            }
         }
     }
 }
@@ -281,7 +326,9 @@ struct McpPart: View {
             if mcp.items.isEmpty {
                 Text("Chưa có lệnh nào").font(.system(size: 12)).foregroundColor(Ink.soft)
             }
-            ForEach(Array(mcp.items.prefix(limit)), id: \.self) { CallRow(call: $0) }
+            ForEach(Array(mcp.items.prefix(limit)), id: \.self) { call in
+                Tappable(url: call.link) { CallRow(call: call) }
+            }
         }
     }
 }
